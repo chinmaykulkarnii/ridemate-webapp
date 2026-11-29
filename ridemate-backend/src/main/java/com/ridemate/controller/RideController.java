@@ -11,7 +11,9 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-import java.time.LocalDateTime;
+import java.time.LocalDate; // Date without a time (e.g. 2026-12-05)
+import java.time.LocalDateTime; // Date plus time
+import java.util.Collections; // Used to return an empty list for past dates
 import java.util.List;
 
 @RestController
@@ -44,20 +46,30 @@ public class RideController {
     public ResponseEntity<List<Ride>> searchRides(
             @RequestParam String origin,
             @RequestParam String destination,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime departureTime,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, // date only, no time
             @RequestParam(defaultValue = "1") Integer seatsRequired,
             @RequestParam(required = false) VehicleType vehicleType,
             @RequestParam(required = false) Double maxPrice) {
 
-        LocalDateTime searchFrom = (departureTime != null) ? departureTime : LocalDateTime.now();
+        LocalDate today = LocalDate.now(); // Today's date on the server
+        LocalDate searchDate = (date != null) ? date : today; // No date given -> treat as today
+
+        if (searchDate.isBefore(today)) { // Searching a day that has already passed
+            return ResponseEntity.ok(Collections.emptyList()); // Nothing to show for past dates
+        }
+
+        // Today -> start from the current time (hide rides that already left); future day -> from 00:00
+        LocalDateTime searchFrom = searchDate.equals(today) ? LocalDateTime.now() : searchDate.atStartOfDay();
+        // End of the search window = start of the next day, so only the chosen date is covered
+        LocalDateTime searchTo = searchDate.plusDays(1).atStartOfDay();
 
         if (vehicleType != null || maxPrice != null) {
             return ResponseEntity.ok(rideService.searchRidesWithFilters(
-                    origin, destination, searchFrom, seatsRequired, vehicleType, maxPrice));
+                    origin, destination, searchFrom, searchTo, seatsRequired, vehicleType, maxPrice));
         }
 
         return ResponseEntity.ok(rideService.searchRides(
-                origin, destination, searchFrom, seatsRequired));
+                origin, destination, searchFrom, searchTo, seatsRequired));
     }
 
     @PutMapping("/{id}")

@@ -9,10 +9,9 @@ const SearchRides = () => {
   const [filters, setFilters] = useState({
     origin: '',
     destination: '',
-    departureTime: '',
+    departureDate: '', // date only (YYYY-MM-DD), the time part was removed
     seatsRequired: 1,
     vehicleType: '',
-    maxPrice: '',
     womenOnly: false,
     petFriendly: false,
   });
@@ -46,12 +45,11 @@ const SearchRides = () => {
       const searchFilters = {
         origin: filters.origin,
         destination: filters.destination,
-        departureTime: filters.departureTime,
+        date: filters.departureDate, // sent to the backend as ?date=YYYY-MM-DD
         seatsRequired: filters.seatsRequired
       };
 
       if (filters.vehicleType) searchFilters.vehicleType = filters.vehicleType;
-      if (filters.maxPrice) searchFilters.maxPrice = filters.maxPrice;
       if (filters.womenOnly) searchFilters.womenOnly = filters.womenOnly;
       if (filters.petFriendly) searchFilters.petFriendly = filters.petFriendly;
 
@@ -127,11 +125,11 @@ const SearchRides = () => {
           {/* Secondary Fields */}
           <div className="search-secondary-fields">
             <div className="form-group">
-              <label>📅 Departure Date & Time</label>
+              <label>📅 Departure Date</label>
               <input
-                type="datetime-local"
-                name="departureTime"
-                value={filters.departureTime}
+                type="date"
+                name="departureDate"
+                value={filters.departureDate}
                 onChange={handleChange}
                 required
                 className="form-input"
@@ -163,18 +161,6 @@ const SearchRides = () => {
                 <option value="BIKE">Bike</option>
                 <option value="CAR">Car</option>
               </select>
-            </div>
-
-            <div className="form-group">
-              <label>💰 Max Price per Seat</label>
-              <input
-                type="number"
-                name="maxPrice"
-                value={filters.maxPrice}
-                onChange={handleChange}
-                placeholder="Any price"
-                className="form-input"
-              />
             </div>
           </div>
 

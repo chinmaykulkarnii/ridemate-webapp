@@ -18,22 +18,26 @@ public interface RideRepository extends JpaRepository<Ride, Long> {
             "AND r.origin LIKE %:origin% " +
             "AND r.destination LIKE %:destination% " +
             "AND r.departureTime >= :departureTime " +
+            "AND r.departureTime < :endTime " + // upper limit: before the next day starts
             "AND r.availableSeats >= :seatsRequired")
     List<Ride> searchRides(@Param("origin") String origin,
                            @Param("destination") String destination,
                            @Param("departureTime") LocalDateTime departureTime,
+                           @Param("endTime") LocalDateTime endTime, // end of the chosen day
                            @Param("seatsRequired") Integer seatsRequired);
 
     @Query("SELECT r FROM Ride r WHERE r.isActive = true " +
             "AND r.origin LIKE %:origin% " +
             "AND r.destination LIKE %:destination% " +
             "AND r.departureTime >= :departureTime " +
+            "AND r.departureTime < :endTime " + // upper limit: before the next day starts
             "AND r.availableSeats >= :seatsRequired " +
             "AND (:vehicleType IS NULL OR r.vehicleType = :vehicleType) " +
             "AND (:maxPrice IS NULL OR r.pricePerSeat <= :maxPrice)")
     List<Ride> searchRidesWithFilters(@Param("origin") String origin,
                                       @Param("destination") String destination,
                                       @Param("departureTime") LocalDateTime departureTime,
+                                      @Param("endTime") LocalDateTime endTime, // end of the chosen day
                                       @Param("seatsRequired") Integer seatsRequired,
                                       @Param("vehicleType") VehicleType vehicleType,
                                       @Param("maxPrice") Double maxPrice);

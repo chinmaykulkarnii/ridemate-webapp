@@ -47,15 +47,15 @@ public class RideService {
     }
 
     public List<Ride> searchRides(String origin, String destination,
-                                  LocalDateTime departureTime, Integer seatsRequired) {
-        return rideRepository.searchRides(origin, destination, departureTime, seatsRequired);
+                                  LocalDateTime departureTime, LocalDateTime endTime, Integer seatsRequired) {
+        return rideRepository.searchRides(origin, destination, departureTime, endTime, seatsRequired); // endTime = end of the chosen day
     }
 
     public List<Ride> searchRidesWithFilters(String origin, String destination,
-                                             LocalDateTime departureTime, Integer seatsRequired,
+                                             LocalDateTime departureTime, LocalDateTime endTime, Integer seatsRequired,
                                              VehicleType vehicleType, Double maxPrice) {
         return rideRepository.searchRidesWithFilters(origin, destination,
-                departureTime, seatsRequired, vehicleType, maxPrice);
+                departureTime, endTime, seatsRequired, vehicleType, maxPrice); // endTime = end of the chosen day
     }
 
     public Ride updateRide(Long id, RideRequest request) {
