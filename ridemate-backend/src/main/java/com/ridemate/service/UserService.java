@@ -37,6 +37,14 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    // Adds one to the driver's cancelled-ride counter (used later for a reliability tag)
+    public void incrementCancelledRides(Long userId) {
+        User user = getUserById(userId); // Load the driver
+        int current = user.getCancelledRidesCount() == null ? 0 : user.getCancelledRidesCount(); // Treat missing value as 0
+        user.setCancelledRidesCount(current + 1); // Count this cancellation
+        userRepository.save(user); // Persist the new count
+    }
+
     public void updateUserRating(Long userId) {
         User user = getUserById(userId);
         // Rating calculation will be done in RatingService

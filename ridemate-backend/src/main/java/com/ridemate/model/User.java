@@ -93,6 +93,12 @@ public class User {
     @Column(nullable = false)
     private Integer totalRidesTaken = 0;
 
+    // How many times this user, as a driver, cancelled a ride that already had confirmed passengers.
+    // Later this can drive a reliability tag (e.g. "often cancels") like BlaBlaCar shows.
+    @Builder.Default
+    @Column(nullable = false)
+    private Integer cancelledRidesCount = 0;
+
     @Builder.Default
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();

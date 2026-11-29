@@ -19,11 +19,16 @@ const CreateRide = () => {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
+  // Seat cap per vehicle type (must match the backend VehicleType enum)
+  const maxSeatsFor = (vehicleType) => (vehicleType === 'BIKE' ? 1 : 8);
+
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    const { name, value } = e.target; // Which field changed and its new value
+    const updated = { ...formData, [name]: value }; // Copy the form with the change applied
+    if (name === 'vehicleType') { // Vehicle switched: keep seats within its limit
+      updated.totalSeats = Math.min(Number(updated.totalSeats) || 1, maxSeatsFor(value)); // Bike -> 1, car -> up to 8
+    }
+    setFormData(updated); // Save the new form state
   };
 
   const handleSubmit = async (e) => {
@@ -129,7 +134,7 @@ const CreateRide = () => {
               value={formData.totalSeats}
               onChange={handleChange}
               min="1"
-              max="10"
+              max={maxSeatsFor(formData.vehicleType)} // Bike 1, car 8
               required
             />
           </div>

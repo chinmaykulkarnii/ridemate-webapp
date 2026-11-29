@@ -26,6 +26,10 @@ public class BookingService {
         User passenger = userService.getUserById(bookerId);
         Ride ride = rideService.getRideById(request.getRideId());
 
+        if (!Boolean.TRUE.equals(ride.getIsActive())) { // Ride was cancelled by its driver
+            throw new RuntimeException("This ride has been cancelled"); // Becomes HTTP 400
+        }
+
         if (ride.getDriver().getId().equals(bookerId)) { // The user is the driver of this very ride
             throw new RuntimeException("You cannot book your own ride"); // Becomes HTTP 400
         }
@@ -103,6 +107,10 @@ public class BookingService {
 
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new RuntimeException("Booking is not in pending status");
+        }
+
+        if (booking.getSeatsBooked() > booking.getRide().getAvailableSeats()) { // Driver may have reduced total seats meanwhile
+            throw new RuntimeException("Not enough seats left to confirm this booking"); // Becomes HTTP 400
         }
 
         booking.setStatus(BookingStatus.CONFIRMED);

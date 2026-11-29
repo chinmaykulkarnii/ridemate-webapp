@@ -22,13 +22,15 @@ export const rideService = {
     return response.data;
   },
 
-  updateRide: async (id, rideData) => {
-    const response = await api.put(`/rides/${id}`, rideData);
+  // Driver changes only the total number of seats (route and time cannot be edited)
+  updateSeats: async (id, totalSeats) => {
+    const response = await api.put(`/rides/${id}/seats`, { totalSeats: Number(totalSeats) });
     return response.data;
   },
 
-  deleteRide: async (id) => {
-    const response = await api.delete(`/rides/${id}`);
+  // Driver cancels the whole ride
+  cancelRide: async (id) => {
+    const response = await api.put(`/rides/${id}/cancel`);
     return response.data;
   },
 };

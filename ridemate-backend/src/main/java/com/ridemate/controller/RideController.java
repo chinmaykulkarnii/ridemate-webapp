@@ -1,6 +1,7 @@
 package com.ridemate.controller;
 
 import com.ridemate.dto.request.RideRequest;
+import com.ridemate.dto.request.SeatsUpdateRequest;
 import com.ridemate.model.Ride;
 import com.ridemate.model.User;
 import com.ridemate.model.enums.VehicleType;
@@ -74,31 +75,32 @@ public class RideController {
                 origin, destination, searchFrom, searchTo, seatsRequired, searcher.getId()));
     }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<Ride> updateRide(@PathVariable Long id,
-                                           @RequestBody RideRequest request,
-                                           Authentication authentication) {
-        Ride ride = rideService.getRideById(id);
-        User user = userService.getUserByEmail(authentication.getName());
+    // Driver changes only the seat count (route and time stay fixed, like BlaBlaCar)
+    @PutMapping("/{id}/seats")
+    public ResponseEntity<Ride> updateSeats(@PathVariable Long id,
+                                            @RequestBody SeatsUpdateRequest request,
+                                            Authentication authentication) {
+        Ride ride = rideService.getRideById(id); // Load the ride
+        User user = userService.getUserByEmail(authentication.getName()); // Who is calling
 
-        if (!ride.getDriver().getId().equals(user.getId())) {
+        if (!ride.getDriver().getId().equals(user.getId())) { // Only the ride's driver may edit it
             return ResponseEntity.status(403).build();
         }
 
-        return ResponseEntity.ok(rideService.updateRide(id, request));
+        return ResponseEntity.ok(rideService.updateTotalSeats(id, request.getTotalSeats()));
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteRide(@PathVariable Long id,
-                                             Authentication authentication) {
-        Ride ride = rideService.getRideById(id);
-        User user = userService.getUserByEmail(authentication.getName());
+    // Driver cancels the whole ride
+    @PutMapping("/{id}/cancel")
+    public ResponseEntity<Ride> cancelRide(@PathVariable Long id,
+                                           Authentication authentication) {
+        Ride ride = rideService.getRideById(id); // Load the ride
+        User user = userService.getUserByEmail(authentication.getName()); // Who is calling
 
-        if (!ride.getDriver().getId().equals(user.getId())) {
+        if (!ride.getDriver().getId().equals(user.getId())) { // Only the ride's driver may cancel it
             return ResponseEntity.status(403).build();
         }
 
-        rideService.deleteRide(id);
-        return ResponseEntity.ok("Ride deleted successfully");
+        return ResponseEntity.ok(rideService.cancelRide(id));
     }
 }
