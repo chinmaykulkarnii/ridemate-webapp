@@ -32,14 +32,6 @@ const Navbar = () => {
               <Link to="/notifications" className="nav-link">
                 Notifications {unreadCount > 0 && <span className="badge">{unreadCount}</span>}
               </Link>
-              <div className="nav-dropdown">
-                <span className="nav-link dropdown-toggle">Rewards</span>
-                <div className="dropdown-menu">
-                  <Link to="/points" className="dropdown-item">My Points</Link>
-                  <Link to="/leaderboard" className="dropdown-item">Leaderboard</Link>
-                  <Link to="/referral" className="dropdown-item">Refer & Earn</Link>
-                </div>
-              </div>
               <Link to="/profile" className="nav-link">Profile</Link>
               <button onClick={handleLogout} className="nav-link btn-logout">
                 Logout

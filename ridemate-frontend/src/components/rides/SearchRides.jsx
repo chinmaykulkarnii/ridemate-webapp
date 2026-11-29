@@ -15,7 +15,6 @@ const SearchRides = () => {
     maxPrice: '',
     womenOnly: false,
     petFriendly: false,
-    verifiedDriversOnly: false,
   });
 
   const [rides, setRides] = useState([]);
@@ -55,7 +54,6 @@ const SearchRides = () => {
       if (filters.maxPrice) searchFilters.maxPrice = filters.maxPrice;
       if (filters.womenOnly) searchFilters.womenOnly = filters.womenOnly;
       if (filters.petFriendly) searchFilters.petFriendly = filters.petFriendly;
-      if (filters.verifiedDriversOnly) searchFilters.verifiedDriversOnly = filters.verifiedDriversOnly;
 
       const data = await rideService.searchRides(searchFilters);
 
@@ -206,16 +204,6 @@ const SearchRides = () => {
                 <span className="checkbox-label">🐕 Pet Friendly</span>
               </label>
 
-              <label className="filter-checkbox">
-                <input
-                  type="checkbox"
-                  name="verifiedDriversOnly"
-                  checked={filters.verifiedDriversOnly}
-                  onChange={handleChange}
-                />
-                <span className="checkbox-custom"></span>
-                <span className="checkbox-label">✓ Verified Drivers Only</span>
-              </label>
             </div>
           </div>
 

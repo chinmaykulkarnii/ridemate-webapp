@@ -52,6 +52,11 @@ public class SecurityConfig {
                         .requestMatchers("/ws/**").permitAll()
                         .requestMatchers("/login/**").permitAll()
                         .requestMatchers("/oauth2/**").permitAll()
+                        // Health check — lets you confirm MySQL and MongoDB are both reachable
+                        // without needing a token. Restrict this before deploying publicly.
+                        .requestMatchers("/actuator/health").permitAll()
+                        // Swagger UI and the OpenAPI document it reads
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         // All other requests require authentication
                         .anyRequest().authenticated()
                 )

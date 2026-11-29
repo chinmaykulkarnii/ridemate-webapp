@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -24,7 +23,6 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final GamificationService gamificationService;
 
     public User login(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
@@ -46,13 +44,11 @@ public class AuthService {
             throw new RuntimeException("Email already exists");
         }
 
-        // Assign default roles: both RIDE_PUBLISHER and RIDE_CONSUMER
+        // Every new account starts as a passenger only.
+        // RIDE_PUBLISHER is NOT granted here — it is earned by registering a vehicle,
+        // which is what gates the "Post a Ride" capability across the whole application.
         Set<UserRole> roles = new HashSet<>();
-        roles.add(UserRole.RIDE_PUBLISHER);
         roles.add(UserRole.RIDE_CONSUMER);
-
-        // Generate unique referral code
-        String referralCode = "REF" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
         User user = User.builder()
                 .email(request.getEmail())
@@ -62,16 +58,8 @@ public class AuthService {
                 .phoneNumber(request.getPhoneNumber())
                 .provider("LOCAL")
                 .roles(roles)
-                .referralCode(referralCode)
                 .build();
 
-        user = userRepository.save(user);
-
-        // Apply referral code if provided
-        if (request.getReferralCode() != null && !request.getReferralCode().isEmpty()) {
-            gamificationService.applyReferralCode(user, request.getReferralCode());
-        }
-
-        return user;
+        return userRepository.save(user);
     }
 }

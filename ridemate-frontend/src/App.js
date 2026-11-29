@@ -17,9 +17,6 @@ import RideList from './components/rides/RideList';
 import BookingList from './components/bookings/BookingList';
 import ChatList from './components/messages/ChatList';
 import NotificationList from './components/notifications/NotificationList';
-import PointsDisplay from './components/gamification/PointsDisplay';
-import Leaderboard from './components/gamification/Leaderboard';
-import ReferralProgram from './components/gamification/ReferralProgram';
 
 // Import CSS
 import './styles/Toast.css';
@@ -105,23 +102,6 @@ function App() {
                   </ProtectedRoute>
                 } />
 
-                <Route path="/points" element={
-                  <ProtectedRoute>
-                    <PointsDisplay showHistory={true} />
-                  </ProtectedRoute>
-                } />
-
-                <Route path="/leaderboard" element={
-                  <ProtectedRoute>
-                    <Leaderboard />
-                  </ProtectedRoute>
-                } />
-
-                <Route path="/referral" element={
-                  <ProtectedRoute>
-                    <ReferralProgram />
-                  </ProtectedRoute>
-                } />
               </Routes>
             </main>
             </Layout>

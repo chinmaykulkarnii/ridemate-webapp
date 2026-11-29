@@ -31,3 +31,5 @@ ridemate-frontend/yarn-error.log*
 
 # OS
 Thumbs.db
+# Local secrets — do not commit
+ridemate-backend/src/main/resources/application-local.properties

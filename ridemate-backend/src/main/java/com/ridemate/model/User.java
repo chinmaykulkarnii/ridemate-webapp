@@ -75,22 +75,6 @@ public class User {
     private String emergencyContactName;
     private String emergencyContactPhone;
 
-    // Gamification
-    @Builder.Default
-    @Column(nullable = false)
-    private Integer points = 0;
-
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(name = "user_badges", joinColumns = @JoinColumn(name = "user_id"))
-    @Column(name = "badge")
-    private Set<String> badges;
-
-    // Referral code
-    @Column(unique = true)
-    private String referralCode;
-
-    private Long referredBy;  // User ID who referred this user
-
     // Rating fields
     @Builder.Default
     @Column(nullable = false)
@@ -100,7 +84,7 @@ public class User {
     @Column(nullable = false)
     private Integer totalRatings = 0;
 
-    // Analytics fields
+    // Ride counters — displayed on the driver profile, so these stay.
     @Builder.Default
     @Column(nullable = false)
     private Integer totalRidesOffered = 0;
@@ -108,14 +92,6 @@ public class User {
     @Builder.Default
     @Column(nullable = false)
     private Integer totalRidesTaken = 0;
-
-    @Builder.Default
-    @Column(nullable = false)
-    private Double totalDistanceTraveled = 0.0;  // in km
-
-    @Builder.Default
-    @Column(nullable = false)
-    private Double totalCarbonSaved = 0.0;  // in kg
 
     @Builder.Default
     @Column(nullable = false)

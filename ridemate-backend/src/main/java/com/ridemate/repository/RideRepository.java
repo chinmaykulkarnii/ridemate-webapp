@@ -38,7 +38,8 @@ public interface RideRepository extends JpaRepository<Ride, Long> {
                                       @Param("vehicleType") VehicleType vehicleType,
                                       @Param("maxPrice") Double maxPrice);
 
-    // Advanced filtering
+    // Advanced filtering — womenOnly / petFriendly / luggageAllowed are the only
+    // preference flags retained on the Ride entity, so this query stays valid.
     @Query("SELECT r FROM Ride r WHERE r.isActive = true " +
             "AND (:origin IS NULL OR r.origin LIKE %:origin%) " +
             "AND (:destination IS NULL OR r.destination LIKE %:destination%) " +
@@ -61,13 +62,4 @@ public interface RideRepository extends JpaRepository<Ride, Long> {
             @Param("petFriendly") Boolean petFriendly,
             @Param("luggageAllowed") Boolean luggageAllowed
     );
-
-    // For surge pricing calculation
-    long countByOriginAndDestinationAndDepartureTimeBetween(
-            String origin, String destination,
-            LocalDateTime startTime, LocalDateTime endTime
-    );
-
-    // Find recurring rides
-    List<Ride> findByIsRecurringTrue();
 }

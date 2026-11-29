@@ -9,5 +9,4 @@ public class SignupRequest {
     private String firstName;
     private String lastName;
     private String phoneNumber;
-    private String referralCode;  // Optional referral code
 }

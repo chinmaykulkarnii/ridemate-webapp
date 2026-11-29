@@ -4,10 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ridemate.model.enums.VehicleType;
 import jakarta.persistence.*;
 import lombok.*;
-import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
 
 @Entity
 @Table(name = "rides")
@@ -60,7 +58,8 @@ public class Ride {
     private Double distance;  // in km
     private Integer duration;  // in minutes
 
-    // Advanced features
+    // Ride preferences. These three are genuinely used — RideRepository's filtered
+    // search query binds each one as a parameter.
     @Builder.Default
     @Column(nullable = false)
     private Boolean womenOnly = false;
@@ -75,37 +74,6 @@ public class Ride {
 
     @Builder.Default
     @Column(nullable = false)
-    private Boolean verifiedDriversOnly = false;
-
-    // Recurring ride information
-    @Builder.Default
-    @Column(nullable = false)
-    private Boolean isRecurring = false;
-
-    @ElementCollection
-    @CollectionTable(name = "ride_recurring_days", joinColumns = @JoinColumn(name = "ride_id"))
-    @Enumerated(EnumType.STRING)
-    @Column(name = "day_of_week")
-    private Set<DayOfWeek> recurringDays;
-
-    private LocalDateTime recurringEndDate;
-
-    // Price surge indicator
-    @Builder.Default
-    @Column(nullable = false)
-    private Double surgeFactor = 1.0;  // 1.0 = no surge, 1.5 = 50% surge, etc.
-
-    // Tracking
-    @Builder.Default
-    @Column(nullable = false)
-    private Boolean trackingEnabled = false;
-
-    private Double currentLat;
-    private Double currentLng;
-    private LocalDateTime lastLocationUpdate;
-
-    @Builder.Default
-    @Column(nullable = false)
     private Boolean isActive = true;
 
     @Builder.Default
@@ -115,11 +83,6 @@ public class Ride {
     @JsonIgnore
     @OneToMany(mappedBy = "ride", cascade = CascadeType.ALL)
     private List<Booking> bookings;
-
-    // Helper method to calculate final price with surge
-    public Double getFinalPricePerSeat() {
-        return pricePerSeat * surgeFactor;
-    }
 
     // Helper method to check if ride is full
     public boolean isFull() {
