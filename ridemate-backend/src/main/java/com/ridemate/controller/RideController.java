@@ -49,8 +49,10 @@ public class RideController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, // date only, no time
             @RequestParam(defaultValue = "1") Integer seatsRequired,
             @RequestParam(required = false) VehicleType vehicleType,
-            @RequestParam(required = false) Double maxPrice) {
+            @RequestParam(required = false) Double maxPrice,
+            Authentication authentication) { // Spring injects the logged-in user's authentication
 
+        User searcher = userService.getUserByEmail(authentication.getName()); // Look up who is searching
         LocalDate today = LocalDate.now(); // Today's date on the server
         LocalDate searchDate = (date != null) ? date : today; // No date given -> treat as today
 
@@ -65,11 +67,11 @@ public class RideController {
 
         if (vehicleType != null || maxPrice != null) {
             return ResponseEntity.ok(rideService.searchRidesWithFilters(
-                    origin, destination, searchFrom, searchTo, seatsRequired, vehicleType, maxPrice));
+                    origin, destination, searchFrom, searchTo, seatsRequired, vehicleType, maxPrice, searcher.getId()));
         }
 
         return ResponseEntity.ok(rideService.searchRides(
-                origin, destination, searchFrom, searchTo, seatsRequired));
+                origin, destination, searchFrom, searchTo, seatsRequired, searcher.getId()));
     }
 
     @PutMapping("/{id}")

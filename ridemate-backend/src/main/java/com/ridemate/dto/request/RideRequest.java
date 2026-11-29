@@ -9,6 +9,7 @@ public class RideRequest {
     private String origin;
     private String destination;
     private LocalDateTime departureTime;
+    private LocalDateTime arrivalTime; // Expected end time of the trip, sent by the driver
     private VehicleType vehicleType;
     private Integer totalSeats;
     private Double pricePerSeat;

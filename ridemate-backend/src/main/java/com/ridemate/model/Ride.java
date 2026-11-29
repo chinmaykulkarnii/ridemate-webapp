@@ -37,6 +37,9 @@ public class Ride {
     @Column(nullable = false)
     private LocalDateTime departureTime;
 
+    // When the trip is expected to end; used to detect overlapping commitments (nullable so older rides still load)
+    private LocalDateTime arrivalTime;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private VehicleType vehicleType;

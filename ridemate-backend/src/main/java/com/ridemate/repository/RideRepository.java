@@ -19,12 +19,14 @@ public interface RideRepository extends JpaRepository<Ride, Long> {
             "AND r.destination LIKE %:destination% " +
             "AND r.departureTime >= :departureTime " +
             "AND r.departureTime < :endTime " + // upper limit: before the next day starts
-            "AND r.availableSeats >= :seatsRequired")
+            "AND r.availableSeats >= :seatsRequired " +
+            "AND r.driver.id <> :excludeDriverId") // never show the searching user's own rides
     List<Ride> searchRides(@Param("origin") String origin,
                            @Param("destination") String destination,
                            @Param("departureTime") LocalDateTime departureTime,
                            @Param("endTime") LocalDateTime endTime, // end of the chosen day
-                           @Param("seatsRequired") Integer seatsRequired);
+                           @Param("seatsRequired") Integer seatsRequired,
+                           @Param("excludeDriverId") Long excludeDriverId); // id of the user who is searching
 
     @Query("SELECT r FROM Ride r WHERE r.isActive = true " +
             "AND r.origin LIKE %:origin% " +
@@ -33,14 +35,16 @@ public interface RideRepository extends JpaRepository<Ride, Long> {
             "AND r.departureTime < :endTime " + // upper limit: before the next day starts
             "AND r.availableSeats >= :seatsRequired " +
             "AND (:vehicleType IS NULL OR r.vehicleType = :vehicleType) " +
-            "AND (:maxPrice IS NULL OR r.pricePerSeat <= :maxPrice)")
+            "AND (:maxPrice IS NULL OR r.pricePerSeat <= :maxPrice) " +
+            "AND r.driver.id <> :excludeDriverId") // never show the searching user's own rides
     List<Ride> searchRidesWithFilters(@Param("origin") String origin,
                                       @Param("destination") String destination,
                                       @Param("departureTime") LocalDateTime departureTime,
                                       @Param("endTime") LocalDateTime endTime, // end of the chosen day
                                       @Param("seatsRequired") Integer seatsRequired,
                                       @Param("vehicleType") VehicleType vehicleType,
-                                      @Param("maxPrice") Double maxPrice);
+                                      @Param("maxPrice") Double maxPrice,
+                                      @Param("excludeDriverId") Long excludeDriverId); // id of the user who is searching
 
     // Advanced filtering — womenOnly / petFriendly / luggageAllowed are the only
     // preference flags retained on the Ride entity, so this query stays valid.

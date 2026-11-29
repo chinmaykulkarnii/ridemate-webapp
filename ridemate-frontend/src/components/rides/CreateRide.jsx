@@ -7,6 +7,7 @@ const CreateRide = () => {
     origin: '',
     destination: '',
     departureTime: '',
+    arrivalTime: '', // Expected end time of the trip
     vehicleType: 'CAR',
     totalSeats: 1,
     pricePerSeat: '',
@@ -29,6 +30,13 @@ const CreateRide = () => {
     e.preventDefault();
     setLoading(true);
     setError('');
+
+    // End must be after start (datetime-local strings compare correctly as text)
+    if (formData.arrivalTime <= formData.departureTime) {
+      setError('Arrival time must be after departure time'); // Show the problem to the driver
+      setLoading(false); // Re-enable the submit button
+      return; // Stop here; do not call the API
+    }
 
     try {
       await rideService.createRide(formData);
@@ -84,6 +92,20 @@ const CreateRide = () => {
             />
           </div>
 
+          <div className="form-group">
+            <label>Arrival Date & Time *</label>
+            <input
+              type="datetime-local"
+              name="arrivalTime"
+              value={formData.arrivalTime}
+              onChange={handleChange}
+              min={formData.departureTime} // Browser blocks picking a time before departure
+              required
+            />
+          </div>
+        </div>
+
+        <div className="form-row">
           <div className="form-group">
             <label>Vehicle Type *</label>
             <select

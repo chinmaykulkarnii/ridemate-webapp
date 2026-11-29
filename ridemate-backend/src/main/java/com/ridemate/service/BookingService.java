@@ -22,9 +22,15 @@ public class BookingService {
     private final NotificationService notificationService;
 
     @Transactional
-    public Booking createBooking(Long passengerId, BookingRequest request) {
-        User passenger = userService.getUserById(passengerId);
+    public Booking createBooking(Long bookerId, BookingRequest request) {
+        User passenger = userService.getUserById(bookerId);
         Ride ride = rideService.getRideById(request.getRideId());
+
+        if (ride.getDriver().getId().equals(bookerId)) { // The user is the driver of this very ride
+            throw new RuntimeException("You cannot book your own ride"); // Becomes HTTP 400
+        }
+
+        checkForTimeConflict(bookerId, ride); // Reject if the user is already busy during this ride
 
         if (ride.getAvailableSeats() < request.getSeatsBooked()) {
             throw new RuntimeException("Not enough available seats");
@@ -48,6 +54,43 @@ public class BookingService {
         );
 
         return savedBooking;
+    }
+
+    // Fallback trip length (hours) for older rides that were posted before end time existed
+    private static final long DEFAULT_TRIP_HOURS = 2;
+
+    // Throws if the user already has a commitment (driving or booked) that overlaps the target ride
+    private void checkForTimeConflict(Long userId, Ride targetRide) {
+        LocalDateTime newStart = targetRide.getDepartureTime(); // When the ride they want begins
+        LocalDateTime newEnd = endOf(targetRide); // When the ride they want ends
+
+        for (Ride driving : rideService.getRidesByDriver(userId)) { // Rides this user has posted as a driver
+            if (Boolean.TRUE.equals(driving.getIsActive()) // Ignore deleted (inactive) rides
+                    && overlaps(newStart, newEnd, driving.getDepartureTime(), endOf(driving))) { // Time windows clash
+                throw new RuntimeException("This ride overlaps with a ride you are driving"); // Becomes HTTP 400
+            }
+        }
+
+        List<Booking> activeBookings = bookingRepository.findByPassengerIdAndStatusIn(
+                userId, List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED)); // Bookings that still hold a time slot
+        for (Booking existing : activeBookings) { // Check each existing booking
+            Ride bookedRide = existing.getRide(); // The ride that booking belongs to
+            if (overlaps(newStart, newEnd, bookedRide.getDepartureTime(), endOf(bookedRide))) { // Time windows clash
+                throw new RuntimeException("This ride overlaps with another booking you already have"); // Becomes HTTP 400
+            }
+        }
+    }
+
+    // End time of a ride; falls back to departure + default length when the ride has no end time
+    private LocalDateTime endOf(Ride ride) {
+        return ride.getArrivalTime() != null
+                ? ride.getArrivalTime() // Use the driver's own end time when present
+                : ride.getDepartureTime().plusHours(DEFAULT_TRIP_HOURS); // Otherwise assume a default duration
+    }
+
+    // Two time windows overlap when each one starts before the other ends (touching edges do not count)
+    private boolean overlaps(LocalDateTime startA, LocalDateTime endA, LocalDateTime startB, LocalDateTime endB) {
+        return startA.isBefore(endB) && startB.isBefore(endA);
     }
 
     @Transactional
