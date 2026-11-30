@@ -34,8 +34,9 @@ const RideCard = ({ ride, seats }) => { // seats = how many seats the passenger 
           <div className="text-[26px] font-bold leading-tight tracking-tight text-slate-900">₹{ride.pricePerSeat}</div>
           <div className="text-[13px] text-slate-500">per seat</div>
         </div>
+        {/* Details page opens with the same seat count; Button asChild needs exactly ONE child, so no stray text beside the Link */}
         <Button asChild>
-          <Link to={seats ? `/rides/${ride.id}?seats=${seats}` : `/rides/${ride.id}`}>View ride</Link> {/* Details page opens with the same seat count */}
+          <Link to={seats ? `/rides/${ride.id}?seats=${seats}` : `/rides/${ride.id}`}>View ride</Link>
         </Button>
       </div>
 
