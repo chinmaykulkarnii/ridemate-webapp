@@ -14,6 +14,9 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.http.HttpStatus; // Names the 401 status code we answer with
+import org.springframework.security.web.authentication.HttpStatusEntryPoint; // Answers an unauthenticated request with a bare HTTP status
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher; // Matches URL patterns such as /api/**
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -44,6 +47,13 @@ public class SecurityConfig {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
+                // A logged-out call to /api/** must get a clean 401. Without this, Spring answers with a 302
+                // redirect to the OAuth login page; browsers cannot follow it across ports, so the React app saw
+                // only a vague "Network Error" and never learned that the session had expired.
+                .exceptionHandling(ex -> ex
+                        .defaultAuthenticationEntryPointFor( // Use this entry point only when the matcher below fits
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), // Reply: 401 Unauthorized, no redirect
+                                new AntPathRequestMatcher("/api/**"))) // Applies to the JSON API only; OAuth pages keep their redirects
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
