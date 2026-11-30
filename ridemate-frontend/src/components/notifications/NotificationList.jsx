@@ -1,8 +1,16 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom'; // Lets us send the user to the page a notification points to
 import { useNotifications } from '../../context/NotificationContext';
 
 const NotificationList = () => {
   const { notifications, markAsRead, markAllAsRead } = useNotifications();
+  const navigate = useNavigate(); // Function that changes the page
+
+  // Clicking a notification marks it read and, when it carries a link, opens that page
+  const handleClick = (notification) => {
+    if (!notification.isRead) markAsRead(notification.id); // Clear the unread dot
+    if (notification.link) navigate(notification.link); // e.g. "/my-rides?ride=5" for a new booking request
+  };
 
   const formatTime = (dateString) => {
     const date = new Date(dateString);
@@ -38,7 +46,8 @@ const NotificationList = () => {
             <div
               key={notification.id}
               className={`notification-item ${notification.isRead ? 'read' : 'unread'}`}
-              onClick={() => !notification.isRead && markAsRead(notification.id)}
+              style={{ cursor: notification.link ? 'pointer' : 'default' }} // Show a hand only when clicking does something
+              onClick={() => handleClick(notification)}
             >
               <div className="notification-content">
                 <h4>{notification.title}</h4>

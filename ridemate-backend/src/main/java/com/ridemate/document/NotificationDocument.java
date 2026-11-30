@@ -25,6 +25,9 @@ public class NotificationDocument {
     @Field("message")
     private String message;
 
+    @Field("link")
+    private String link; // In-app path opened when the notification is clicked (null for older notifications)
+
     @Builder.Default
     @Field("is_read")
     private Boolean isRead = false;

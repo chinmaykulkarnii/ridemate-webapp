@@ -21,6 +21,12 @@ export const bookingService = {
     return response.data;
   },
 
+  // Driver declines one pending request
+  declineBooking: async (bookingId) => {
+    const response = await api.put(`/bookings/${bookingId}/decline`);
+    return response.data;
+  },
+
   cancelBooking: async (bookingId) => {
     const response = await api.put(`/bookings/${bookingId}/cancel`);
     return response.data;

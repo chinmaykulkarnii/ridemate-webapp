@@ -54,7 +54,8 @@ public class BookingService {
                 ride.getDriver().getId(),
                 "New Booking Request",
                 passenger.getFirstName() + " " + passenger.getLastName() +
-                        " has requested " + request.getSeatsBooked() + " seat(s) for your ride."
+                        " has requested " + request.getSeatsBooked() + " seat(s) for your ride.",
+                "/my-rides?ride=" + ride.getId() // Clicking it opens My Rides focused on this ride
         );
 
         return savedBooking;
@@ -99,22 +100,24 @@ public class BookingService {
 
     @Transactional
     public Booking confirmBooking(Long bookingId, Long driverId) {
-        Booking booking = getBookingById(bookingId);
+        Booking booking = getBookingById(bookingId); // Load the request being accepted
 
-        if (!booking.getRide().getDriver().getId().equals(driverId)) {
-            throw new RuntimeException("Only the driver can confirm this booking");
+        if (!booking.getRide().getDriver().getId().equals(driverId)) { // Only the ride's own driver may accept
+            throw new RuntimeException("Only the driver can confirm this booking"); // Becomes HTTP 400
         }
 
-        if (booking.getStatus() != BookingStatus.PENDING) {
-            throw new RuntimeException("Booking is not in pending status");
+        if (booking.getStatus() != BookingStatus.PENDING) { // Only an open request can be accepted
+            throw new RuntimeException("Booking is not in pending status"); // Becomes HTTP 400
         }
+
+        requireLiveRide(booking.getRide()); // A cancelled or already-departed ride cannot take new passengers
 
         if (booking.getSeatsBooked() > booking.getRide().getAvailableSeats()) { // Driver may have reduced total seats meanwhile
             throw new RuntimeException("Not enough seats left to confirm this booking"); // Becomes HTTP 400
         }
 
-        booking.setStatus(BookingStatus.CONFIRMED);
-        booking.setConfirmedAt(LocalDateTime.now());
+        booking.setStatus(BookingStatus.CONFIRMED); // Passenger now holds the seats
+        booking.setConfirmedAt(LocalDateTime.now()); // Record when it was accepted
 
         // Update available seats
         rideService.updateAvailableSeats(
@@ -122,16 +125,72 @@ public class BookingService {
                 -booking.getSeatsBooked()
         );
 
-        Booking savedBooking = bookingRepository.save(booking);
+        Booking savedBooking = bookingRepository.save(booking); // Persist the confirmed booking
 
         // Send notification to passenger
         notificationService.createNotification(
                 booking.getPassenger().getId(),
                 "Booking Confirmed",
-                "Your booking has been confirmed by the driver."
+                "Your booking has been confirmed by the driver.",
+                "/bookings" // Passenger lands on their bookings list
         );
 
+        declineRequestsThatNoLongerFit(booking.getRide().getId()); // Free seats just changed, so tidy the rest of the queue
+
         return savedBooking;
+    }
+
+    // Driver turns down ONE specific pending request; pending requests hold no seats, so seat counts stay as they are
+    @Transactional
+    public Booking declineBooking(Long bookingId, Long driverId) {
+        Booking booking = getBookingById(bookingId); // Load the request being declined
+
+        if (!booking.getRide().getDriver().getId().equals(driverId)) { // Only the ride's own driver may decline
+            throw new RuntimeException("Only the driver can decline this booking"); // Becomes HTTP 400
+        }
+
+        if (booking.getStatus() != BookingStatus.PENDING) { // Confirmed or closed bookings are not declined here
+            throw new RuntimeException("Only pending requests can be declined"); // Becomes HTTP 400
+        }
+
+        return markDeclined(booking, "Your request for the ride from " + booking.getRide().getOrigin()
+                + " to " + booking.getRide().getDestination() + " was declined by the driver."); // Save + notify passenger
+    }
+
+    // After a seat is taken, any other pending request asking for more seats than remain can never be accepted
+    private void declineRequestsThatNoLongerFit(Long rideId) {
+        Ride ride = rideService.getRideById(rideId); // Reload the ride to read its latest free-seat count
+        int freeSeats = ride.getAvailableSeats(); // Seats still free after the latest accept
+        for (Booking other : bookingRepository.findByRideId(rideId)) { // Look at every booking on this ride
+            if (other.getStatus() == BookingStatus.PENDING && other.getSeatsBooked() > freeSeats) { // Open request that is now too big
+                markDeclined(other, "Your request for the ride from " + ride.getOrigin() + " to " + ride.getDestination()
+                        + " was declined because the ride no longer has enough free seats."); // Save + notify passenger
+            }
+        }
+    }
+
+    // Marks a pending booking as declined, saves it and tells the passenger why
+    private Booking markDeclined(Booking booking, String reason) {
+        booking.setStatus(BookingStatus.DECLINED); // Request is closed
+        booking.setDeclinedAt(LocalDateTime.now()); // Record when it was declined
+        Booking saved = bookingRepository.save(booking); // Persist the change
+        notificationService.createNotification(
+                booking.getPassenger().getId(), // The passenger who asked for the seats
+                "Booking Declined",
+                reason,
+                "/bookings" // Passenger lands on their bookings list
+        );
+        return saved;
+    }
+
+    // Shared guard: a ride must still be live (not cancelled, not yet departed) to accept new passengers
+    private void requireLiveRide(Ride ride) {
+        if (!Boolean.TRUE.equals(ride.getIsActive())) { // Driver cancelled the ride
+            throw new RuntimeException("This ride has been cancelled"); // Becomes HTTP 400
+        }
+        if (ride.getDepartureTime().isBefore(LocalDateTime.now())) { // Trip time has passed
+            throw new RuntimeException("This ride has already departed"); // Becomes HTTP 400
+        }
     }
 
     @Transactional
@@ -143,8 +202,8 @@ public class BookingService {
             throw new RuntimeException("Unauthorized to cancel this booking");
         }
 
-        if (booking.getStatus() == BookingStatus.CANCELLED) {
-            throw new RuntimeException("Booking is already cancelled");
+        if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.DECLINED) { // Already closed
+            throw new RuntimeException("Booking is already " + booking.getStatus().name().toLowerCase()); // "cancelled" or "declined"
         }
 
         BookingStatus previousStatus = booking.getStatus();
@@ -162,14 +221,16 @@ public class BookingService {
         Booking savedBooking = bookingRepository.save(booking);
 
         // Send notification
-        Long notifyUserId = booking.getPassenger().getId().equals(userId)
-                ? booking.getRide().getDriver().getId()
-                : booking.getPassenger().getId();
+        boolean cancelledByPassenger = booking.getPassenger().getId().equals(userId); // Who pressed cancel
+        Long notifyUserId = cancelledByPassenger
+                ? booking.getRide().getDriver().getId() // Passenger cancelled, so tell the driver
+                : booking.getPassenger().getId(); // Driver cancelled, so tell the passenger
 
         notificationService.createNotification(
                 notifyUserId,
                 "Booking Cancelled",
-                "A booking has been cancelled."
+                "A booking has been cancelled.",
+                cancelledByPassenger ? "/my-rides?ride=" + booking.getRide().getId() : "/bookings" // Driver -> My Rides, passenger -> Bookings
         );
 
         return savedBooking;

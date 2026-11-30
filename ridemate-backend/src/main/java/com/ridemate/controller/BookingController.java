@@ -51,6 +51,13 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.confirmBooking(id, user.getId()));
     }
 
+    @PutMapping("/{id}/decline") // Driver turns down one specific pending request
+    public ResponseEntity<Booking> declineBooking(@PathVariable Long id, // Which booking to decline
+                                                  Authentication authentication) { // Logged-in user, who must be the driver
+        User user = userService.getUserByEmail(authentication.getName()); // Look up who is calling
+        return ResponseEntity.ok(bookingService.declineBooking(id, user.getId())); // Service enforces driver-only
+    }
+
     @PutMapping("/{id}/cancel")
     public ResponseEntity<Booking> cancelBooking(@PathVariable Long id,
                                                  Authentication authentication) {

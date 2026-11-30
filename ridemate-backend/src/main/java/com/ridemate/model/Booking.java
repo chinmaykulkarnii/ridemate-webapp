@@ -38,4 +38,5 @@ public class Booking {
 
     private LocalDateTime confirmedAt;
     private LocalDateTime cancelledAt;
+    private LocalDateTime declinedAt; // When the driver (or the system) declined the request
 }

@@ -41,6 +41,18 @@ const BookingList = () => {
     }
   };
 
+  const handleDecline = async (bookingId) => {
+    if (window.confirm('Decline this booking request?')) {
+      try {
+        await bookingService.declineBooking(bookingId);
+        loadBookings();
+        toast.info('Booking request declined');
+      } catch (error) {
+        toast.error(error.response?.data?.message || 'Failed to decline booking');
+      }
+    }
+  };
+
   const handleCancel = async (bookingId) => {
     if (window.confirm('Are you sure you want to cancel this booking?')) {
       try {
@@ -84,6 +96,7 @@ const BookingList = () => {
               booking={booking}
               isDriver={activeTab === 'driver'}
               onConfirm={handleConfirm}
+              onDecline={handleDecline}
               onCancel={handleCancel}
             />
           ))}

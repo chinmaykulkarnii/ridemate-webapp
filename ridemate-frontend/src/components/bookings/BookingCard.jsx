@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 
-const BookingCard = ({ booking, isDriver, onConfirm, onCancel }) => {
+const BookingCard = ({ booking, isDriver, onConfirm, onDecline, onCancel }) => {
   const formatDate = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleString();
@@ -12,6 +12,7 @@ const BookingCard = ({ booking, isDriver, onConfirm, onCancel }) => {
       PENDING: 'orange',
       CONFIRMED: 'green',
       CANCELLED: 'red',
+      DECLINED: 'red',
       COMPLETED: 'blue'
     };
     return colors[status] || 'gray';
@@ -60,6 +61,11 @@ const BookingCard = ({ booking, isDriver, onConfirm, onCancel }) => {
         {booking.status === 'PENDING' && isDriver && (
           <button onClick={() => onConfirm(booking.id)} className="btn btn-success">
             Confirm
+          </button>
+        )}
+        {booking.status === 'PENDING' && isDriver && onDecline && (
+          <button onClick={() => onDecline(booking.id)} className="btn btn-secondary">
+            Decline
           </button>
         )}
         {(booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
