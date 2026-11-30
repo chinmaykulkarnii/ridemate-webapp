@@ -76,7 +76,7 @@
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
     'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
     sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -116,7 +116,8 @@ a {
   transition: color var(--transition-fast);
 }
 
-a:hover {
+/* Only plain links (no class) get the hover colour, so styled links keep their own */
+a:not([class]):hover {
   color: var(--primary-dark);
 }
 

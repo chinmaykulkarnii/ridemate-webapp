@@ -46,9 +46,11 @@ function App() {
         <AuthProvider>
           <NotificationProvider>
             <ToastProvider>
-              <div className="app">
+              {/* Full-height column: navbar on top, content grows, footer at the bottom */}
+              <div className="app flex min-h-screen flex-col">
                 <Layout>
-                <main className="main-content">
+                {/* flex-1 lets the page content take all spare height */}
+                <main className="main-content flex-1">
                   <Routes>
                     <Route path="/" element={<Navigate to="/search" />} />
                     <Route path="/login" element={<Login />} />

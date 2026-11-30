@@ -1,107 +1,87 @@
 import React from 'react'; // React is needed to write JSX
 import { Button } from '../ui/button'; // Shared button with ready-made variants
 import { Badge } from '../ui/badge'; // Shared pill-shaped label
+import { Avatar } from '../ui/avatar'; // Initials circle
+import { Rating } from '../ui/rating'; // Star + score, or a "no ratings" label
+import { fullName, seatsLabel, timeAgo } from '../../lib/format'; // Display helpers
 
-// Turns a date string into a short relative label such as "5m ago"
-const timeAgo = (dateString) => {
-  const minutes = Math.max(0, Math.floor((new Date() - new Date(dateString)) / 60000)); // Whole minutes since the request
-  if (minutes < 60) return `${minutes}m ago`; // Under an hour: show minutes
-  const hours = Math.floor(minutes / 60); // Whole hours
-  if (hours < 24) return `${hours}h ago`; // Under a day: show hours
-  return `${Math.floor(hours / 24)}d ago`; // Otherwise show days
-};
-
-// First letters of first and last name, used inside the avatar circle (e.g. "Pia Passenger" -> "PP")
-const initialsOf = (person) =>
-  `${person.firstName?.[0] || ''}${person.lastName?.[0] || ''}`.toUpperCase();
-
-// Rating text the driver uses to judge a passenger; brand-new users have no ratings yet
-const ratingLabel = (person) =>
-  person.totalRatings > 0
-    ? `⭐ ${person.averageRating.toFixed(1)} (${person.totalRatings})` // Average and how many ratings it is based on
-    : 'No ratings yet'; // Nothing to show for a new user
-
-// Panel under a ride card: pending requests (each with its own Accept / Decline) and the already confirmed passengers
-const BookingRequests = ({ ride, requests, confirmed, busyId, onAccept, onDecline }) => {
-  if (requests.length === 0 && confirmed.length === 0) return null; // Nothing to show for this ride
+// Grey panel under a ride listing every PENDING request; the driver answers each one separately
+const BookingRequests = ({ ride, requests, busyId, onAccept, onDecline }) => {
+  if (requests.length === 0) return null; // Nothing to answer, so show no panel at all
 
   return (
-    <section className="mt-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      {/* ---------- Pending requests: the driver decides on each one separately ---------- */}
-      {requests.length > 0 && (
-        <div>
-          <div className="mb-3 flex items-center gap-2">
-            <h4 className="text-sm font-semibold text-gray-900">Booking requests</h4>
-            <Badge variant="warning">{requests.length} pending</Badge>
+    <section
+      aria-label="Booking requests" // Lets screen readers announce what this region is
+      className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+    >
+      {/* Panel heading with the number of requests still waiting */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <h3 className="text-base font-semibold text-slate-900">Booking requests</h3>
+        <Badge variant="warning">{requests.length} pending</Badge>
+      </div>
+
+      {/* One card per request: there is deliberately no "accept all" */}
+      {requests.map((booking) => {
+        const fits = booking.seatsBooked <= ride.availableSeats; // Can this request still fit in the free seats?
+        const busy = busyId === booking.id; // True while this request is being sent to the server
+        const name = fullName(booking.passenger); // "Pia Passenger"
+        return (
+          <div
+            key={booking.id} // React needs a stable key per row
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5"
+          >
+            {/* Who is asking: avatar, name, rating and what they want */}
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar person={booking.passenger} size="md" />
+              <div className="min-w-0">
+                <div className="truncate text-[15px] font-semibold text-slate-900">{name}</div>
+                <Rating
+                  average={booking.passenger.averageRating}
+                  count={booking.passenger.totalRatings}
+                  className="text-[13px]"
+                />
+                <div className="text-[13px] text-slate-600">
+                  {seatsLabel(booking.seatsBooked)} · ₹{ride.pricePerSeat * booking.seatsBooked} · {timeAgo(booking.createdAt)}
+                </div>
+                {/* Explain why Accept is disabled instead of leaving the driver guessing */}
+                {!fits && (
+                  <div className="text-[13px] font-medium text-amber-700">
+                    Needs {seatsLabel(booking.seatsBooked)}, only {ride.availableSeats} free
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* The two decisions for this one request */}
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                disabled={busy} // Locked while the request is in flight
+                aria-label={`Decline ${name}`} // Screen readers hear which passenger
+                onClick={() => onDecline(booking)}
+              >
+                Decline
+              </Button>
+              <Button
+                className="px-6"
+                disabled={busy || !fits} // Locked while in flight or when seats no longer fit
+                aria-label={`Accept ${name}`}
+                title={fits ? 'Accept this passenger' : 'Not enough free seats'}
+                onClick={() => onAccept(booking)}
+              >
+                Accept
+              </Button>
+            </div>
           </div>
+        );
+      })}
 
-          <ul className="space-y-3">
-            {requests.map((booking) => {
-              const fits = booking.seatsBooked <= ride.availableSeats; // Can this request still fit in the free seats?
-              const busy = busyId === booking.id; // True while this request is being sent to the server
-              return (
-                <li
-                  key={booking.id}
-                  className="flex flex-col gap-3 rounded-lg border border-gray-100 bg-gray-50 p-3 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  {/* Passenger details */}
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
-                      {initialsOf(booking.passenger)}
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">
-                        {booking.passenger.firstName} {booking.passenger.lastName}
-                      </p>
-                      <p className="text-xs text-gray-500">{ratingLabel(booking.passenger)}</p>
-                      <p className="text-xs text-gray-500">
-                        {booking.seatsBooked} seat(s) · ₹{ride.pricePerSeat * booking.seatsBooked} · {timeAgo(booking.createdAt)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* One decision per request: there is deliberately no "accept all" */}
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => onDecline(booking)}
-                    >
-                      Decline
-                    </Button>
-                    <Button
-                      size="sm"
-                      disabled={busy || !fits}
-                      title={fits ? 'Accept this passenger' : 'Not enough free seats'}
-                      onClick={() => onAccept(booking)}
-                    >
-                      Accept
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-
-      {/* ---------- Confirmed passengers: so the driver can still see who is coming after accepting ---------- */}
-      {confirmed.length > 0 && (
-        <div className={requests.length > 0 ? 'mt-4 border-t border-gray-100 pt-3' : ''}>
-          <h4 className="mb-2 text-sm font-semibold text-gray-900">Confirmed passengers</h4>
-          <ul className="space-y-2">
-            {confirmed.map((booking) => (
-              <li key={booking.id} className="flex items-center justify-between text-sm text-gray-700">
-                <span>{booking.passenger.firstName} {booking.passenger.lastName}</span>
-                <Badge variant="success">{booking.seatsBooked} seat(s)</Badge>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* Rule of the flow, stated once so drivers are never surprised */}
+      <p className="text-[13px] leading-relaxed text-slate-600">
+        Accepting a request reserves its seats. Requests that no longer fit are declined automatically.
+      </p>
     </section>
   );
 };
 
-export default BookingRequests;
+export default BookingRequests; // Used by MyRideCard

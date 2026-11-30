@@ -1,84 +1,133 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React from 'react'; // React is needed to write JSX
+import { Link } from 'react-router-dom'; // Client-side navigation
+import { Button } from '../ui/button'; // Shared button
+import { Badge } from '../ui/badge'; // Shared pill-shaped label
+import { Avatar } from '../ui/avatar'; // Initials circle
+import { Rating } from '../ui/rating'; // Star + score, or a label
+import { RouteTimeline } from '../ui/route-timeline'; // Times, dots and places
+import { formatDay, fullName, seatsLabel } from '../../lib/format'; // Display helpers
 
-const BookingCard = ({ booking, isDriver, onConfirm, onDecline, onCancel }) => {
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleString();
-  };
+// Status chip text and colour for every booking status
+const STATUS = {
+  PENDING: { label: 'Pending', variant: 'warning' },
+  CONFIRMED: { label: 'Confirmed', variant: 'success' },
+  DECLINED: { label: 'Declined', variant: 'destructive' },
+  CANCELLED: { label: 'Cancelled', variant: 'secondary' },
+  COMPLETED: { label: 'Completed', variant: 'default' },
+};
 
-  const getStatusColor = (status) => {
-    const colors = {
-      PENDING: 'orange',
-      CONFIRMED: 'green',
-      CANCELLED: 'red',
-      DECLINED: 'red',
-      COMPLETED: 'blue'
-    };
-    return colors[status] || 'gray';
+// One-line explanation under each card, depending on who is looking and the status
+const NOTES = {
+  passenger: {
+    PENDING: 'Waiting for the driver to reply. We will notify you.',
+    CONFIRMED: 'The driver confirmed your seats.',
+    DECLINED: 'The driver could not take this request. You can look for another ride.',
+    CANCELLED: 'This booking was cancelled.',
+    COMPLETED: 'This ride is complete.',
+  },
+  driver: {
+    PENDING: 'Review this request and reply. Accepting reserves the seats.',
+    CONFIRMED: 'You accepted this passenger.',
+    DECLINED: 'You declined this request.',
+    CANCELLED: 'This booking was cancelled.',
+    COMPLETED: 'This ride is complete.',
+  },
+};
+
+// A booking as seen by the passenger (isDriver = false) or by the driver (isDriver = true)
+const BookingCard = ({ booking, isDriver, busy, onConfirm, onDecline, onCancel }) => {
+  const { ride, status } = booking; // Shortcuts to the ride and the booking status
+  const statusInfo = STATUS[status] || { label: status, variant: 'secondary' }; // Fall back to the raw text for unknown statuses
+  const other = isDriver ? booking.passenger : ride.driver; // The person on the other side of this booking
+  const total = ride.pricePerSeat * booking.seatsBooked; // Total price of this booking
+  const note = NOTES[isDriver ? 'driver' : 'passenger'][status]; // Explanation line
+  const canCancel = status === 'PENDING' || status === 'CONFIRMED'; // Only live bookings can be cancelled
+  const cancelLabel = status === 'PENDING' && !isDriver ? 'Cancel request' : 'Cancel booking'; // Wording from the design
+
+  // Chat link that opens the conversation with the other person straight away
+  const chatState = {
+    chatWith: { id: other.id, firstName: other.firstName, lastName: other.lastName, profilePicture: other.profilePicture },
   };
 
   return (
-    <div className="booking-card">
-      <div className="booking-header">
-        <span className={`status ${getStatusColor(booking.status)}`}>
-          {booking.status}
+    <article className="flex min-w-0 flex-[1_1_440px] flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      {/* Top row: status chip and travel date */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Badge variant={statusInfo.variant} className="px-3 py-1.5">{statusInfo.label}</Badge>
+        <span className="text-sm text-slate-600">{formatDay(ride.departureTime)}</span>
+      </div>
+
+      {/* Route */}
+      <RouteTimeline
+        departAt={ride.departureTime}
+        arriveAt={ride.arrivalTime}
+        durationMinutes={ride.duration}
+        origin={ride.origin}
+        destination={ride.destination}
+      />
+
+      {/* The other person, and what this booking costs */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-t border-slate-200 pt-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+          <Avatar person={other} size="sm" />
+          <span className="text-[15px] font-semibold text-slate-900">{fullName(other)}</span>
+          <Rating
+            average={other.averageRating}
+            count={other.totalRatings}
+            emptyLabel={isDriver ? 'No ratings yet' : 'New driver'}
+          />
+        </div>
+        <span className="text-[15px] font-semibold text-slate-900">
+          {seatsLabel(booking.seatsBooked)} · ₹{total}
         </span>
-        <span className="seats">{booking.seatsBooked} seat(s)</span>
       </div>
 
-      <div className="booking-route">
-        <div className="location">
-          <span>📍 {booking.ride.origin}</span>
-        </div>
-        <div className="arrow">→</div>
-        <div className="location">
-          <span>📍 {booking.ride.destination}</span>
-        </div>
-      </div>
-
-      <div className="booking-details">
-        <p><strong>Departure:</strong> {formatDate(booking.ride.departureTime)}</p>
-        <p><strong>Price:</strong> ₹{booking.ride.pricePerSeat * booking.seatsBooked}</p>
-        <p><strong>Booked:</strong> {formatDate(booking.createdAt)}</p>
-      </div>
-
-      {isDriver ? (
-        <div className="passenger-info">
-          <p><strong>Passenger:</strong></p>
-          <p>{booking.passenger.firstName} {booking.passenger.lastName}</p>
-          <p>{booking.passenger.phoneNumber}</p>
-        </div>
-      ) : (
-        <div className="driver-info">
-          <p><strong>Driver:</strong></p>
-          <p>{booking.ride.driver.firstName} {booking.ride.driver.lastName}</p>
-          <p>⭐ {booking.ride.driver.averageRating?.toFixed(1) || 'N/A'}</p>
-        </div>
+      {/* Explanation, plus the passenger's phone number for the driver */}
+      <p className="text-sm leading-relaxed text-slate-600">{note}</p>
+      {isDriver && booking.passenger.phoneNumber && (
+        <p className="-mt-3 text-sm text-slate-600">Phone: {booking.passenger.phoneNumber}</p>
       )}
 
-      <div className="booking-actions">
-        {booking.status === 'PENDING' && isDriver && (
-          <button onClick={() => onConfirm(booking.id)} className="btn btn-success">
-            Confirm
-          </button>
+      {/* Actions that make sense for this role and status */}
+      <div className="flex flex-wrap gap-2">
+        {/* Driver answers a pending request right here as well */}
+        {isDriver && status === 'PENDING' && (
+          <>
+            <Button disabled={busy} onClick={() => onConfirm(booking.id)}>Accept</Button>
+            <Button variant="outline" disabled={busy} onClick={() => onDecline(booking.id)}>Decline</Button>
+          </>
         )}
-        {booking.status === 'PENDING' && isDriver && onDecline && (
-          <button onClick={() => onDecline(booking.id)} className="btn btn-secondary">
-            Decline
-          </button>
+
+        {/* Passenger whose request was declined is pointed back to search */}
+        {!isDriver && status === 'DECLINED' && (
+          <Button asChild>
+            <Link to="/search">Find another ride</Link>
+          </Button>
         )}
-        {(booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
-          <button onClick={() => onCancel(booking.id)} className="btn btn-danger">
-            Cancel
-          </button>
+
+        {/* Chat with the other person once the booking is confirmed */}
+        {status === 'CONFIRMED' && (
+          <Button asChild>
+            <Link to="/messages" state={chatState}>{isDriver ? 'Message passenger' : 'Message driver'}</Link>
+          </Button>
         )}
-        <Link to={`/rides/${booking.ride.id}`} className="btn btn-secondary">
-          View Ride
-        </Link>
+
+        {/* Every booking links back to its ride, except the declined passenger card (which has the search button) */}
+        {!(status === 'DECLINED' && !isDriver) && (
+          <Button asChild variant="outline">
+            <Link to={`/rides/${ride.id}`}>View ride</Link>
+          </Button>
+        )}
+
+        {/* Cancel while the booking is still live */}
+        {canCancel && (
+          <Button variant="dangerGhost" disabled={busy} onClick={() => onCancel(booking.id)}>
+            {cancelLabel}
+          </Button>
+        )}
       </div>
-    </div>
+    </article>
   );
 };
 
-export default BookingCard;
+export default BookingCard; // Used by BookingList

@@ -1,246 +1,245 @@
-import React, { useState } from 'react';
-import { rideService } from '../../services/rideService';
-import { useToast } from '../../context/ToastContext';
-import RideCard from './RideCard';
-import { useNavigate } from 'react-router-dom';
-import './SearchRides.css'; // We'll create this
+import React, { useState } from 'react'; // useState holds the form, results and filters
+import { Loader2, SearchX, Search as SearchIcon } from 'lucide-react'; // Spinner and empty-state icons
+import { rideService } from '../../services/rideService'; // Ride API calls
+import { useToast } from '../../context/ToastContext'; // Error pop-ups
+import { Button } from '../ui/button'; // Shared button
+import { Input } from '../ui/input'; // Shared input
+import { formatDay } from '../../lib/format'; // "Mon, 30 Nov"
+import RideCard from './RideCard'; // One result
+import './SearchRides.css'; // Kept loaded on purpose: Login, Signup, Profile and CreateRide still use its shared form styles
+
+// Today as YYYY-MM-DD in the user's own time zone (used as the default and minimum date)
+const todayString = () => new Date().toLocaleDateString('en-CA');
+
+// Departure-time buckets for the sidebar; "any" shows everything
+const TIME_BUCKETS = [
+  { key: 'any', label: 'Any time', test: () => true },
+  { key: 'morning', label: 'Morning, before 12:00', test: (hour) => hour < 12 },
+  { key: 'afternoon', label: 'Afternoon, 12:00 to 18:00', test: (hour) => hour >= 12 && hour < 18 },
+  { key: 'evening', label: 'Evening, after 18:00', test: (hour) => hour >= 18 },
+];
+
+// Label above each form field
+const labelClass = 'text-[13px] font-semibold text-slate-600';
 
 const SearchRides = () => {
+  // What the passenger typed into the search card
   const [filters, setFilters] = useState({
     origin: '',
     destination: '',
-    departureDate: '', // date only (YYYY-MM-DD), the time part was removed
+    departureDate: todayString(), // Default to today, like the design
     seatsRequired: 1,
-    vehicleType: '',
-    womenOnly: false,
-    petFriendly: false,
   });
+  // Sidebar refinements, applied to the results already loaded (no new request needed)
+  const [refine, setRefine] = useState({ car: true, bike: true, time: 'any', womenOnly: false, petFriendly: false });
+  const [rides, setRides] = useState([]); // Results from the server
+  const [loading, setLoading] = useState(false); // True while searching
+  const [searched, setSearched] = useState(false); // False until the first search
+  const [query, setQuery] = useState(null); // The route/date that produced the current results
+  const toast = useToast(); // Pop-up messages
 
-  const [rides, setRides] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [searched, setSearched] = useState(false);
-  const toast = useToast();
-  const navigate = useNavigate();
-
+  // Keeps the search form in sync with what is typed
   const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFilters({
-      ...filters,
-      [name]: type === 'checkbox' ? checked : value
-    });
+    const { name, value } = e.target; // Which field changed and its new value
+    setFilters({ ...filters, [name]: value }); // Copy the old values and replace the changed one
   };
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
+  // Updates one sidebar refinement (checkbox or radio)
+  const handleRefine = (e) => {
+    const { name, type, checked, value } = e.target; // Which control changed
+    setRefine({ ...refine, [name]: type === 'checkbox' ? checked : value }); // Checkboxes store true/false, radios store text
+  };
 
-    if (!filters.origin || !filters.destination) {
-      toast.error('Please enter both origin and destination');
+  // Runs the search against the server
+  const handleSearch = async (e) => {
+    e.preventDefault(); // Stop the browser from reloading the page
+
+    if (!filters.origin.trim() || !filters.destination.trim()) {
+      toast.error('Please enter both origin and destination'); // Both places are required
       return;
     }
 
-    setLoading(true);
-    setSearched(true);
+    setLoading(true); // Show the loading state
+    setSearched(true); // Reveal the results area
 
     try {
-      const searchFilters = {
-        origin: filters.origin,
-        destination: filters.destination,
-        date: filters.departureDate, // sent to the backend as ?date=YYYY-MM-DD
-        seatsRequired: filters.seatsRequired
-      };
+      const data = await rideService.searchRides({
+        origin: filters.origin.trim(),
+        destination: filters.destination.trim(),
+        date: filters.departureDate, // Sent to the backend as ?date=YYYY-MM-DD
+        seatsRequired: filters.seatsRequired,
+      });
 
-      if (filters.vehicleType) searchFilters.vehicleType = filters.vehicleType;
-      if (filters.womenOnly) searchFilters.womenOnly = filters.womenOnly;
-      if (filters.petFriendly) searchFilters.petFriendly = filters.petFriendly;
-
-      const data = await rideService.searchRides(searchFilters);
-
+      // The API may return a plain array or an object holding one
       let ridesArray = [];
-      if (Array.isArray(data)) {
-        ridesArray = data;
-      } else if (data && Array.isArray(data.rides)) {
-        ridesArray = data.rides;
-      }
+      if (Array.isArray(data)) ridesArray = data;
+      else if (data && Array.isArray(data.rides)) ridesArray = data.rides;
 
-      setRides(ridesArray);
-
-      if (ridesArray.length === 0) {
-        toast.info('No rides found matching your criteria');
-      } else {
-        toast.success(`Found ${ridesArray.length} ride(s)`);
-      }
+      setRides(ridesArray); // Store results
+      setQuery({ origin: filters.origin.trim(), destination: filters.destination.trim(), date: filters.departureDate }); // Remember what was searched for the heading
     } catch (error) {
-      console.error('Search failed:', error);
-      toast.error('Search failed. Please try again.');
-      setRides([]);
+      console.error('Search failed:', error); // Keep a trace for debugging
+      toast.error('Search failed. Please try again.'); // Tell the user
+      setRides([]); // Clear stale results
     } finally {
-      setLoading(false);
+      setLoading(false); // Hide the loading state
     }
   };
 
+  // Apply the sidebar refinements to the loaded results
+  const bucket = TIME_BUCKETS.find((b) => b.key === refine.time) || TIME_BUCKETS[0]; // Active time bucket
+  const visibleRides = rides.filter((ride) => {
+    const vehicleOk = ride.vehicleType === 'BIKE' ? refine.bike : refine.car; // Vehicle checkboxes
+    const timeOk = bucket.test(new Date(ride.departureTime).getHours()); // Departure-time radio
+    const womenOk = !refine.womenOnly || ride.womenOnly === true; // Only women-only rides when ticked
+    const petOk = !refine.petFriendly || ride.petFriendly === true; // Only pet-friendly rides when ticked
+    return vehicleOk && timeOk && womenOk && petOk; // A ride must pass every refinement
+  });
+
+  // Reusable styling for a sidebar checkbox / radio row
+  const optionClass = 'flex min-h-8 cursor-pointer items-center gap-2.5 text-[15px] text-slate-900';
+
   return (
-    <div className="search-rides-page">
-      <div className="search-hero">
-        <h1 className="search-title">Find Your Perfect Ride</h1>
-        <p className="search-subtitle">Search thousands of rides. Save money. Travel green.</p>
-      </div>
+    // rm-ui switches off the old global heading/paragraph rules for this page
+    <div className="rm-ui">
+      {/* Hero band */}
+      <section className="bg-indigo-50">
+        <div className="mx-auto max-w-[1200px] px-4 pb-[76px] pt-12 sm:px-8">
+          <h1 className="mb-2 text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl">
+            Find a ride that fits your day
+          </h1>
+          <p className="text-[17px] text-slate-600">Share the journey, split the cost.</p>
+        </div>
+      </section>
 
-      <div className="search-container">
-        <form onSubmit={handleSearch} className="search-form-card">
-          {/* Main Search Fields */}
-          <div className="search-main-fields">
-            <div className="form-group-icon">
-              <span className="input-icon">📍</span>
-              <div className="form-group">
-                <label>From</label>
-                <input
-                  type="text"
-                  name="origin"
-                  value={filters.origin}
-                  onChange={handleChange}
-                  placeholder="Enter pickup location"
-                  required
-                  className="form-input"
-                />
-              </div>
-            </div>
-
-            <div className="form-group-icon">
-              <span className="input-icon">🎯</span>
-              <div className="form-group">
-                <label>To</label>
-                <input
-                  type="text"
-                  name="destination"
-                  value={filters.destination}
-                  onChange={handleChange}
-                  placeholder="Enter destination"
-                  required
-                  className="form-input"
-                />
-              </div>
-            </div>
+      {/* Search card overlapping the hero */}
+      <div className="relative mx-auto -mt-11 max-w-[1200px] px-4 sm:px-8">
+        <form
+          onSubmit={handleSearch}
+          aria-label="Search rides"
+          className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
+        >
+          <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-1.5">
+            <label htmlFor="origin" className={labelClass}>Leaving from</label>
+            <Input id="origin" name="origin" value={filters.origin} onChange={handleChange} placeholder="City or area" required />
           </div>
-
-          {/* Secondary Fields */}
-          <div className="search-secondary-fields">
-            <div className="form-group">
-              <label>📅 Departure Date</label>
-              <input
-                type="date"
-                name="departureDate"
-                value={filters.departureDate}
-                onChange={handleChange}
-                required
-                className="form-input"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>👤 Seats Required</label>
-              <input
-                type="number"
-                name="seatsRequired"
-                value={filters.seatsRequired}
-                onChange={handleChange}
-                min="1"
-                required
-                className="form-input"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>🚗 Vehicle Type</label>
-              <select
-                name="vehicleType"
-                value={filters.vehicleType}
-                onChange={handleChange}
-                className="form-input"
-              >
-                <option value="">All Types</option>
-                <option value="BIKE">Bike</option>
-                <option value="CAR">Car</option>
-              </select>
-            </div>
+          <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-1.5">
+            <label htmlFor="destination" className={labelClass}>Going to</label>
+            <Input id="destination" name="destination" value={filters.destination} onChange={handleChange} placeholder="City or area" required />
           </div>
-
-          {/* Advanced Filters */}
-          <div className="advanced-filters-section">
-            <h3 className="filters-title">Preferences</h3>
-            <div className="filters-grid">
-              <label className="filter-checkbox">
-                <input
-                  type="checkbox"
-                  name="womenOnly"
-                  checked={filters.womenOnly}
-                  onChange={handleChange}
-                />
-                <span className="checkbox-custom"></span>
-                <span className="checkbox-label">👩 Women Only</span>
-              </label>
-
-              <label className="filter-checkbox">
-                <input
-                  type="checkbox"
-                  name="petFriendly"
-                  checked={filters.petFriendly}
-                  onChange={handleChange}
-                />
-                <span className="checkbox-custom"></span>
-                <span className="checkbox-label">🐕 Pet Friendly</span>
-              </label>
-
-            </div>
+          <div className="flex min-w-0 flex-[1_1_180px] flex-col gap-1.5">
+            <label htmlFor="departureDate" className={labelClass}>Date</label>
+            <Input id="departureDate" name="departureDate" type="date" min={todayString()} value={filters.departureDate} onChange={handleChange} required />
           </div>
-
-          {/* Search Button */}
-          <button
-            type="submit"
-            className="search-btn"
-            disabled={loading}
-          >
+          <div className="flex min-w-0 flex-[0_1_150px] flex-col gap-1.5">
+            <label htmlFor="seatsRequired" className={labelClass}>Passengers</label>
+            <Input id="seatsRequired" name="seatsRequired" type="number" min="1" max="8" value={filters.seatsRequired} onChange={handleChange} required />
+          </div>
+          <Button type="submit" size="lg" disabled={loading} className="h-12 flex-none">
             {loading ? (
               <>
-                <span className="spinner"></span>
-                Searching...
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                Searching
               </>
             ) : (
-              <>
-                🔍 Search Rides
-              </>
+              'Search'
             )}
-          </button>
+          </Button>
         </form>
+      </div>
 
-        {/* Results Section */}
-        {searched && (
-          <div className="search-results">
-            <div className="results-header">
-              <h2>
-                {rides.length > 0
-                  ? `Found ${rides.length} Ride${rides.length > 1 ? 's' : ''}`
-                  : 'No Rides Found'}
+      {/* Results area */}
+      <main className="mx-auto max-w-[1200px] px-4 pb-20 pt-12 sm:px-8">
+        {!searched ? (
+          // Before the first search: a gentle prompt instead of an empty page
+          <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+            <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-50 text-indigo-600">
+              <SearchIcon className="h-7 w-7" aria-hidden="true" />
+            </span>
+            <h2 className="mb-1 text-lg font-semibold text-slate-900">Where are you headed?</h2>
+            <p className="max-w-sm text-[15px] text-slate-600">Enter your route and date above to see rides from drivers going your way.</p>
+          </div>
+        ) : (
+          <>
+            {/* Heading: the searched route and how many rides survive the filters */}
+            <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+              <h2 className="text-[26px] font-bold tracking-tight text-slate-900">
+                {query ? `${query.origin} to ${query.destination}` : 'Search results'}
               </h2>
+              {!loading && (
+                <p className="text-[15px] text-slate-600">
+                  {query?.date && `${formatDay(`${query.date}T00:00:00`)} · `}
+                  {visibleRides.length} {visibleRides.length === 1 ? 'ride' : 'rides'} available
+                </p>
+              )}
             </div>
 
-            {rides.length > 0 ? (
-              <div className="rides-grid">
-                {rides.map(ride => (
-                  <RideCard key={ride.id} ride={ride} />
-                ))}
-              </div>
-            ) : (
-              <div className="no-results">
-                <div className="no-results-icon">🚗💨</div>
-                <h3>No rides match your search</h3>
-                <p>Try adjusting your filters or search criteria</p>
-              </div>
-            )}
-          </div>
+            <div className="flex flex-wrap items-start gap-6">
+              {/* Sidebar filters */}
+              <aside aria-label="Filters" className="flex max-w-[300px] flex-[1_1_240px] flex-col gap-6 rounded-2xl border border-slate-200 bg-white p-5">
+                <h3 className="text-base font-semibold text-slate-900">Filters</h3>
+
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 p-0 text-[13px] font-semibold text-slate-600">Vehicle</legend>
+                  <label className={optionClass}>
+                    <input type="checkbox" name="car" checked={refine.car} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
+                    Car
+                  </label>
+                  <label className={optionClass}>
+                    <input type="checkbox" name="bike" checked={refine.bike} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
+                    Bike
+                  </label>
+                </fieldset>
+
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 p-0 text-[13px] font-semibold text-slate-600">Departure time</legend>
+                  {TIME_BUCKETS.map((option) => (
+                    <label key={option.key} className={optionClass}>
+                      <input type="radio" name="time" value={option.key} checked={refine.time === option.key} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
+                      {option.label}
+                    </label>
+                  ))}
+                </fieldset>
+
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 p-0 text-[13px] font-semibold text-slate-600">Preferences</legend>
+                  <label className={optionClass}>
+                    <input type="checkbox" name="womenOnly" checked={refine.womenOnly} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
+                    Women only
+                  </label>
+                  <label className={optionClass}>
+                    <input type="checkbox" name="petFriendly" checked={refine.petFriendly} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
+                    Pet friendly
+                  </label>
+                </fieldset>
+              </aside>
+
+              {/* Ride list */}
+              <section aria-label="Available rides" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+                {loading ? (
+                  // Three placeholder cards while the server answers
+                  [0, 1, 2].map((i) => <div key={i} className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white" />)
+                ) : visibleRides.length > 0 ? (
+                  visibleRides.map((ride) => <RideCard key={ride.id} ride={ride} />)
+                ) : (
+                  // No rides, either from the server or because the filters hide them all
+                  <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+                    <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                      <SearchX className="h-7 w-7" aria-hidden="true" />
+                    </span>
+                    <h3 className="mb-1 text-lg font-semibold text-slate-900">No rides match your search</h3>
+                    <p className="max-w-sm text-[15px] text-slate-600">
+                      {rides.length > 0 ? 'Try clearing a filter on the left.' : 'Try another date or nearby places.'}
+                    </p>
+                  </div>
+                )}
+              </section>
+            </div>
+          </>
         )}
-      </div>
+      </main>
     </div>
   );
 };
 
-export default SearchRides;
+export default SearchRides; // Used by the /search route

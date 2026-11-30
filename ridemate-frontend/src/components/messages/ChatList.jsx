@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom'; // Reads the state passed by "Message driver / passenger" buttons
 import { messageService } from '../../services/messageService';
 import ChatWindow from './ChatWindow';
 
 const ChatList = () => {
   const [conversations, setConversations] = useState([]);
-  const [selectedUser, setSelectedUser] = useState(null);
+  const location = useLocation(); // Current route, including any state sent along with the link
+  const [selectedUser, setSelectedUser] = useState(location.state?.chatWith || null); // Open that person's chat straight away when asked to
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
