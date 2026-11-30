@@ -4,6 +4,8 @@ import com.ridemate.model.enums.BookingStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
+import java.util.ArrayList; // Empty list used as the default for old bookings
+import java.util.List; // List type for the travellers
 
 @Entity
 @Table(name = "bookings")
@@ -39,4 +41,11 @@ public class Booking {
     private LocalDateTime confirmedAt;
     private LocalDateTime cancelledAt;
     private LocalDateTime declinedAt; // When the driver (or the system) declined the request
+
+    // Who is actually travelling: one entry per seat, copied at booking time (name, age, gender).
+    // EAGER so the list is always loaded when a booking is sent to the browser.
+    @ElementCollection(fetch = FetchType.EAGER) // A list of simple value objects owned by this booking
+    @CollectionTable(name = "booking_passengers", joinColumns = @JoinColumn(name = "booking_id")) // Stored in its own table
+    @Builder.Default // Keep the empty-list default when using the builder
+    private List<PassengerInfo> passengers = new ArrayList<>(); // Bookings made before this feature simply have none
 }

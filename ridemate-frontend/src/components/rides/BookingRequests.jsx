@@ -4,6 +4,7 @@ import { Badge } from '../ui/badge'; // Shared pill-shaped label
 import { Avatar } from '../ui/avatar'; // Initials circle
 import { Rating } from '../ui/rating'; // Star + score, or a "no ratings" label
 import { fullName, seatsLabel, timeAgo } from '../../lib/format'; // Display helpers
+import PassengerSummary from '../passengers/PassengerSummary'; // Name · age · gender lines
 
 // Grey panel under a ride listing every PENDING request; the driver answers each one separately
 const BookingRequests = ({ ride, requests, busyId, onAccept, onDecline }) => {
@@ -43,6 +44,8 @@ const BookingRequests = ({ ride, requests, busyId, onAccept, onDecline }) => {
                 <div className="text-[13px] text-slate-600">
                   {seatsLabel(booking.seatsBooked)} · ₹{ride.pricePerSeat * booking.seatsBooked} · {timeAgo(booking.createdAt)}
                 </div>
+                {/* Everyone who will sit in the car, so the driver can decide with full information */}
+                <PassengerSummary passengers={booking.passengers} className="mt-1" />
                 {/* Explain why Accept is disabled instead of leaving the driver guessing */}
                 {!fits && (
                   <div className="text-[13px] font-medium text-amber-700">

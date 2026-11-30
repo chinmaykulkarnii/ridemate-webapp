@@ -3,6 +3,7 @@ import { Badge } from '../ui/badge'; // Shared pill-shaped label
 import { Avatar } from '../ui/avatar'; // Initials circle
 import { Rating } from '../ui/rating'; // Star + score, or a "no ratings" label
 import { fullName, seatsLabel } from '../../lib/format'; // Display helpers
+import PassengerSummary from '../passengers/PassengerSummary'; // Name · age · gender lines
 
 // Lists the passengers who are already confirmed on a ride, so the driver sees who is coming
 const ConfirmedPassengers = ({ confirmed }) => {
@@ -29,6 +30,8 @@ const ConfirmedPassengers = ({ confirmed }) => {
             </div>
             {/* Green chip showing how many seats this passenger holds */}
             <Badge variant="success">Confirmed · {seatsLabel(booking.seatsBooked)}</Badge>
+            {/* Full-width line below: who exactly is travelling on this booking */}
+            <PassengerSummary passengers={booking.passengers} className="basis-full pl-11" />
           </li>
         ))}
       </ul>

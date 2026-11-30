@@ -11,7 +11,7 @@ import { fullName, seatsLabel } from '../../lib/format'; // Display helpers
 const vehicleLabel = (type) => (type ? type.charAt(0) + type.slice(1).toLowerCase() : '');
 
 // One ride in the search results
-const RideCard = ({ ride }) => {
+const RideCard = ({ ride, seats }) => { // seats = how many seats the passenger searched for
   const seatsLeft = ride.availableSeats; // Free seats right now
   const vehicle = [vehicleLabel(ride.vehicleType), ride.vehicleModel].filter(Boolean).join(' · '); // "Car · Swift Dzire"
 
@@ -35,7 +35,7 @@ const RideCard = ({ ride }) => {
           <div className="text-[13px] text-slate-500">per seat</div>
         </div>
         <Button asChild>
-          <Link to={`/rides/${ride.id}`}>View ride</Link>
+          <Link to={seats ? `/rides/${ride.id}?seats=${seats}` : `/rides/${ride.id}`}>View ride</Link> {/* Details page opens with the same seat count */}
         </Button>
       </div>
 

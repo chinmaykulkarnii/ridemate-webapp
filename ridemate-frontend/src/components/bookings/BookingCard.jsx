@@ -6,6 +6,7 @@ import { Avatar } from '../ui/avatar'; // Initials circle
 import { Rating } from '../ui/rating'; // Star + score, or a label
 import { RouteTimeline } from '../ui/route-timeline'; // Times, dots and places
 import { formatDay, fullName, seatsLabel } from '../../lib/format'; // Display helpers
+import PassengerSummary from '../passengers/PassengerSummary'; // Name · age · gender lines
 
 // Status chip text and colour for every booking status
 const STATUS = {
@@ -81,6 +82,14 @@ const BookingCard = ({ booking, isDriver, busy, onConfirm, onDecline, onCancel }
           {seatsLabel(booking.seatsBooked)} · ₹{total}
         </span>
       </div>
+
+      {/* Who is travelling on this booking (old bookings have no list, so this renders nothing) */}
+      {booking.passengers && booking.passengers.length > 0 && (
+        <div className="-mt-1">
+          <h3 className="mb-1 text-[13px] font-semibold text-slate-500">Travelling</h3>
+          <PassengerSummary passengers={booking.passengers} />
+        </div>
+      )}
 
       {/* Explanation, plus the passenger's phone number for the driver */}
       <p className="text-sm leading-relaxed text-slate-600">{note}</p>

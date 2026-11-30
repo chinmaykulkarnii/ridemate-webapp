@@ -76,7 +76,7 @@ const SearchRides = () => {
       else if (data && Array.isArray(data.rides)) ridesArray = data.rides;
 
       setRides(ridesArray); // Store results
-      setQuery({ origin: filters.origin.trim(), destination: filters.destination.trim(), date: filters.departureDate }); // Remember what was searched for the heading
+      setQuery({ origin: filters.origin.trim(), destination: filters.destination.trim(), date: filters.departureDate, seats: Number(filters.seatsRequired) || 1 }); // Remember what was searched for the heading and the seat count
     } catch (error) {
       console.error('Search failed:', error); // Keep a trace for debugging
       toast.error('Search failed. Please try again.'); // Tell the user
@@ -220,7 +220,7 @@ const SearchRides = () => {
                   // Three placeholder cards while the server answers
                   [0, 1, 2].map((i) => <div key={i} className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white" />)
                 ) : visibleRides.length > 0 ? (
-                  visibleRides.map((ride) => <RideCard key={ride.id} ride={ride} />)
+                  visibleRides.map((ride) => <RideCard key={ride.id} ride={ride} seats={query?.seats} />)
                 ) : (
                   // No rides, either from the server or because the filters hide them all
                   <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">

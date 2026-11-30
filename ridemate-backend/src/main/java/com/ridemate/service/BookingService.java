@@ -1,7 +1,9 @@
 package com.ridemate.service;
 
 import com.ridemate.dto.request.BookingRequest;
+import com.ridemate.dto.request.PassengerRequest; // One traveller as sent by the browser
 import com.ridemate.model.Booking;
+import com.ridemate.model.PassengerInfo; // One validated traveller
 import com.ridemate.model.Ride;
 import com.ridemate.model.User;
 import com.ridemate.model.enums.BookingStatus;
@@ -10,7 +12,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import java.util.ArrayList; // Builds the validated traveller list
+import java.util.HashSet; // Detects the same traveller listed twice
 import java.util.List;
+import java.util.Set; // Set type for the duplicate check
 
 @Service
 @RequiredArgsConstructor
@@ -26,24 +31,30 @@ public class BookingService {
         User passenger = userService.getUserById(bookerId);
         Ride ride = rideService.getRideById(request.getRideId());
 
-        if (!Boolean.TRUE.equals(ride.getIsActive())) { // Ride was cancelled by its driver
-            throw new RuntimeException("This ride has been cancelled"); // Becomes HTTP 400
-        }
+        requireLiveRide(ride); // Ride must be active (not cancelled) and must not have departed yet
 
         if (ride.getDriver().getId().equals(bookerId)) { // The user is the driver of this very ride
             throw new RuntimeException("You cannot book your own ride"); // Becomes HTTP 400
         }
 
+        Integer seats = request.getSeatsBooked(); // How many seats the passenger wants
+        if (seats == null || seats < 1) { // Nothing sensible was asked for
+            throw new RuntimeException("Select at least one seat"); // Becomes HTTP 400
+        }
+
+        List<PassengerInfo> travellers = buildTravellers(request, seats); // Validated details of everyone travelling
+
         checkForTimeConflict(bookerId, ride); // Reject if the user is already busy during this ride
 
-        if (ride.getAvailableSeats() < request.getSeatsBooked()) {
+        if (ride.getAvailableSeats() < seats) {
             throw new RuntimeException("Not enough available seats");
         }
 
         Booking booking = Booking.builder()
                 .ride(ride)
                 .passenger(passenger)
-                .seatsBooked(request.getSeatsBooked())
+                .seatsBooked(seats)
+                .passengers(travellers) // Frozen copy of who is travelling
                 .status(BookingStatus.PENDING)
                 .build();
 
@@ -59,6 +70,25 @@ public class BookingService {
         );
 
         return savedBooking;
+    }
+
+    // Checks that exactly one valid, different traveller was given for every seat
+    private List<PassengerInfo> buildTravellers(BookingRequest request, int seats) {
+        List<PassengerRequest> given = request.getPassengers(); // What the browser sent
+        if (given == null || given.size() != seats) { // One traveller per seat, no more and no less
+            throw new RuntimeException("Add the details of each of the " + seats + " passenger(s)"); // Becomes HTTP 400
+        }
+        List<PassengerInfo> result = new ArrayList<>(); // Cleaned travellers
+        Set<String> seen = new HashSet<>(); // Name + age + gender keys already used
+        for (PassengerRequest item : given) { // Check each traveller
+            PassengerInfo info = PassengerService.validate(item); // Throws a readable message when invalid
+            String key = info.getName().toLowerCase() + "|" + info.getAge() + "|" + info.getGender(); // Identity of this traveller
+            if (!seen.add(key)) { // Already used on this booking
+                throw new RuntimeException(info.getName() + " is listed twice. Each passenger must be different"); // Becomes HTTP 400
+            }
+            result.add(info); // Keep the cleaned copy
+        }
+        return result; // Ready to store on the booking
     }
 
     // Fallback trip length (hours) for older rides that were posted before end time existed
@@ -234,6 +264,17 @@ public class BookingService {
         );
 
         return savedBooking;
+    }
+
+    // Same as getBookingById, but only the booking's passenger or the ride's driver may see it (it holds personal details)
+    public Booking getBookingForUser(Long bookingId, Long userId) {
+        Booking booking = getBookingById(bookingId); // Load it
+        boolean isPassenger = booking.getPassenger().getId().equals(userId); // The person who booked
+        boolean isDriver = booking.getRide().getDriver().getId().equals(userId); // The ride's driver
+        if (!isPassenger && !isDriver) { // Anyone else
+            throw new RuntimeException("Booking not found"); // Do not reveal that it exists
+        }
+        return booking; // Allowed
     }
 
     public Booking getBookingById(Long id) {

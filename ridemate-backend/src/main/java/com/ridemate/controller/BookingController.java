@@ -28,8 +28,9 @@ public class BookingController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Booking> getBookingById(@PathVariable Long id) {
-        return ResponseEntity.ok(bookingService.getBookingById(id));
+    public ResponseEntity<Booking> getBookingById(@PathVariable Long id, Authentication authentication) {
+        User user = userService.getUserByEmail(authentication.getName()); // Who is asking
+        return ResponseEntity.ok(bookingService.getBookingForUser(id, user.getId())); // Only the passenger or the driver may read it
     }
 
     @GetMapping("/passenger")
