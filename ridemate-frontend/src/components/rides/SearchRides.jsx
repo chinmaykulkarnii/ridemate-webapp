@@ -31,7 +31,7 @@ const SearchRides = () => {
     seatsRequired: 1,
   });
   // Sidebar refinements, applied to the results already loaded (no new request needed)
-  const [refine, setRefine] = useState({ car: true, bike: true, time: 'any', womenOnly: false, petFriendly: false });
+  const [refine, setRefine] = useState({ car: true, bike: true, time: 'any', womenOnly: false, noSmoking: false, maxTwoInBack: false });
   const [rides, setRides] = useState([]); // Results from the server
   const [loading, setLoading] = useState(false); // True while searching
   const [searched, setSearched] = useState(false); // False until the first search
@@ -92,8 +92,9 @@ const SearchRides = () => {
     const vehicleOk = ride.vehicleType === 'BIKE' ? refine.bike : refine.car; // Vehicle checkboxes
     const timeOk = bucket.test(new Date(ride.departureTime).getHours()); // Departure-time radio
     const womenOk = !refine.womenOnly || ride.womenOnly === true; // Only women-only rides when ticked
-    const petOk = !refine.petFriendly || ride.petFriendly === true; // Only pet-friendly rides when ticked
-    return vehicleOk && timeOk && womenOk && petOk; // A ride must pass every refinement
+    const smokeOk = !refine.noSmoking || ride.noSmoking === true; // Only no-smoking rides when ticked
+    const backOk = !refine.maxTwoInBack || ride.maxTwoInBack === true; // Only max-2-in-back rides when ticked
+    return vehicleOk && timeOk && womenOk && smokeOk && backOk; // A ride must pass every refinement
   });
 
   // Reusable styling for a sidebar checkbox / radio row
@@ -208,8 +209,12 @@ const SearchRides = () => {
                     Women only
                   </label>
                   <label className={optionClass}>
-                    <input type="checkbox" name="petFriendly" checked={refine.petFriendly} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
-                    Pet friendly
+                    <input type="checkbox" name="noSmoking" checked={refine.noSmoking} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
+                    No smoking
+                  </label>
+                  <label className={optionClass}>
+                    <input type="checkbox" name="maxTwoInBack" checked={refine.maxTwoInBack} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
+                    Max 2 in the back
                   </label>
                 </fieldset>
               </aside>

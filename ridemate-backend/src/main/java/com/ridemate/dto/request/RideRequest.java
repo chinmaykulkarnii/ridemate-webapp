@@ -15,5 +15,12 @@ public class RideRequest {
     private Double pricePerSeat;
     private String vehicleModel;
     private String vehicleNumber;
+    private String vehicleColor; // One of the allowed colours, e.g. "White"
     private String additionalInfo;
+    private Boolean womenOnly; // True = only women may book this ride
+    private Boolean acOn; // True = AC on, false = AC off, null = not specified
+    private Boolean noSmoking; // True = smoking is not allowed
+    private Boolean maxTwoInBack; // True = at most two passengers in the back seat (cars only)
+    private Long savedVehicleId; // Set when the driver picked one of their saved vehicles
+    private Boolean saveVehicle; // True = keep a newly typed vehicle for next time
 }

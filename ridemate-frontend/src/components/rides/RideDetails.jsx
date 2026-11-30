@@ -10,6 +10,7 @@ import { Avatar } from '../ui/avatar'; // Initials circle
 import { Rating } from '../ui/rating'; // Star + score
 import { RouteTimeline } from '../ui/route-timeline'; // Times, dots and places
 import { formatDay, fullName } from '../../lib/format'; // Display helpers
+import { formatPlate } from '../../lib/vehicles'; // "MH12AB1234" -> "MH 12 AB 1234"
 import BookingPanel from './BookingPanel'; // The "Request this ride" box
 
 // "CAR" -> "Car", "BIKE" -> "Bike"
@@ -161,7 +162,8 @@ const RideDetails = () => {
                   <Badge variant="success">Open for booking</Badge>
                 )}
                 {ride.womenOnly && <Badge>Women only</Badge>}
-                {ride.petFriendly && <Badge>Pet friendly</Badge>}
+                {ride.noSmoking && <Badge>No smoking</Badge>}
+                {ride.maxTwoInBack && <Badge>Max 2 in the back</Badge>}
               </div>
             </div>
 
@@ -177,7 +179,9 @@ const RideDetails = () => {
             {/* Vehicle and seat facts */}
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-slate-200 pt-5 sm:grid-cols-3">
               <Fact label="Vehicle">{[vehicleLabel(ride.vehicleType), ride.vehicleModel].filter(Boolean).join(' · ')}</Fact>
-              {ride.vehicleNumber && <Fact label="Vehicle number">{ride.vehicleNumber}</Fact>}
+              {ride.vehicleColor && <Fact label="Colour">{ride.vehicleColor}</Fact>}
+              {ride.vehicleNumber && <Fact label="Vehicle number">{formatPlate(ride.vehicleNumber)}</Fact>}
+              {ride.acOn !== null && ride.acOn !== undefined && <Fact label="Air conditioning">{ride.acOn ? 'On' : 'Off'}</Fact>}
               <Fact label="Seats left">{ride.availableSeats} of {ride.totalSeats}</Fact>
               <Fact label="Price per seat">₹{ride.pricePerSeat}</Fact>
               {ride.distance && <Fact label="Distance">{ride.distance} km</Fact>}

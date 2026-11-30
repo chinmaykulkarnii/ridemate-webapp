@@ -16,7 +16,7 @@ const NAV_LINKS = [
 
 // Class names for a nav link: highlighted pill when active, quiet grey otherwise
 const navLinkClass = ({ isActive }) =>
-  `rounded-[10px] px-4 py-3 text-[15px] transition-colors ${
+  `whitespace-nowrap rounded-[10px] px-4 py-3 text-[15px] transition-colors ${  // nowrap keeps "Post a ride" on one line
     isActive
       ? 'bg-indigo-50 font-semibold text-indigo-800' // Current page
       : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900' // Other pages
@@ -62,7 +62,7 @@ const Navbar = () => {
         {isAuthenticated ? (
           <>
             {/* Desktop navigation: hidden on small screens (the hamburger menu replaces it) */}
-            <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+            <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
               {NAV_LINKS.map((link) => (
                 <NavLink key={link.to} to={link.to} className={navLinkClass}>
                   {link.label}
@@ -101,7 +101,7 @@ const Navbar = () => {
                 onClick={handleLogout}
                 aria-label="Log out"
                 title="Log out"
-                className="hidden h-11 w-11 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 md:flex"
+                className="hidden h-11 w-11 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 lg:flex"
               >
                 <LogOut className="h-[22px] w-[22px]" strokeWidth={1.8} aria-hidden="true" />
               </button>
@@ -112,7 +112,7 @@ const Navbar = () => {
                 onClick={() => setMenuOpen((open) => !open)}
                 aria-label={menuOpen ? 'Close menu' : 'Open menu'}
                 aria-expanded={menuOpen}
-                className="flex h-11 w-11 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100 md:hidden"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100 lg:hidden"
               >
                 {menuOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
               </button>
@@ -133,7 +133,7 @@ const Navbar = () => {
 
       {/* Mobile menu panel: stacked links under the bar, closes after a tap */}
       {isAuthenticated && menuOpen && (
-        <nav aria-label="Mobile" className="border-t border-slate-200 bg-white px-4 py-3 md:hidden">
+        <nav aria-label="Mobile" className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
           <div className="flex flex-col gap-1">
             {NAV_LINKS.map((link) => (
               <NavLink key={link.to} to={link.to} className={navLinkClass} onClick={() => setMenuOpen(false)}>

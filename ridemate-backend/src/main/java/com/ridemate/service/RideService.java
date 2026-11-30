@@ -1,6 +1,7 @@
 package com.ridemate.service;
 
 import com.ridemate.dto.request.RideRequest;
+import com.ridemate.dto.request.VehicleRequest; // Cleaned vehicle details
 import com.ridemate.model.Booking;
 import com.ridemate.model.Ride;
 import com.ridemate.model.User;
@@ -22,28 +23,49 @@ public class RideService {
     private final UserService userService;
     private final BookingRepository bookingRepository; // Used to find and cancel a ride's bookings
     private final NotificationService notificationService; // Used to notify passengers
+    private final VehicleService vehicleService; // Remembers the driver's vehicles
 
+    @Transactional // The ride and the remembered vehicle are saved together or not at all
     public Ride createRide(Long driverId, RideRequest request) {
-        validateTripWindow(request.getDepartureTime(), request.getArrivalTime()); // Reject a missing or backwards time window
-        validateSeatLimit(request.getVehicleType(), request.getTotalSeats()); // Reject too many seats for this vehicle
+        String origin = cleanPlace(request.getOrigin(), "Origin"); // Trimmed, required
+        String destination = cleanPlace(request.getDestination(), "Destination"); // Trimmed, required
+        if (origin.equalsIgnoreCase(destination)) { // A trip must go somewhere
+            throw new RuntimeException("Origin and destination must be different"); // Becomes HTTP 400
+        }
+        validateTripWindow(request.getDepartureTime(), request.getArrivalTime()); // Reject a missing, past or backwards time window
+        VehicleRequest vehicle = VehicleService.validate(new VehicleRequest( // Clean and check the vehicle details
+                request.getVehicleType(), request.getVehicleModel(), request.getVehicleNumber(), request.getVehicleColor()));
+        validateSeatLimit(vehicle.getVehicleType(), request.getTotalSeats()); // Reject too many seats for this vehicle
+        validatePrice(request.getPricePerSeat()); // Reject a missing or silly price
+        String notes = request.getAdditionalInfo() == null ? null : request.getAdditionalInfo().trim(); // Driver's own notes
+        if (notes != null && notes.length() > 255) { // The database column holds 255 characters
+            throw new RuntimeException("Notes can be at most 255 characters"); // Becomes HTTP 400
+        }
         User driver = userService.getUserById(driverId);
 
         Ride ride = Ride.builder()
                 .driver(driver)
-                .origin(request.getOrigin())
-                .destination(request.getDestination())
+                .origin(origin) // Cleaned place names
+                .destination(destination)
                 .departureTime(request.getDepartureTime())
                 .arrivalTime(request.getArrivalTime()) // Store the end time the driver entered
-                .vehicleType(request.getVehicleType())
+                .vehicleType(vehicle.getVehicleType()) // Checked vehicle details
                 .totalSeats(request.getTotalSeats())
                 .availableSeats(request.getTotalSeats())
                 .pricePerSeat(request.getPricePerSeat())
-                .vehicleModel(request.getVehicleModel())
-                .vehicleNumber(request.getVehicleNumber())
-                .additionalInfo(request.getAdditionalInfo())
+                .vehicleModel(vehicle.getModel())
+                .vehicleNumber(vehicle.getNumber()) // Stored without spaces, e.g. MH12AB1234
+                .vehicleColor(vehicle.getColor())
+                .additionalInfo(notes == null || notes.isEmpty() ? null : notes) // Empty notes are not stored
+                .womenOnly(Boolean.TRUE.equals(request.getWomenOnly())) // Only true when ticked
+                .acOn(request.getAcOn()) // true, false or null (not specified)
+                .noSmoking(Boolean.TRUE.equals(request.getNoSmoking())) // Only true when ticked
+                .maxTwoInBack(vehicle.getVehicleType() == VehicleType.CAR && Boolean.TRUE.equals(request.getMaxTwoInBack())) // Only meaningful for cars with a back seat
                 .build();
 
-        return rideRepository.save(ride);
+        Ride saved = rideRepository.save(ride); // Insert the ride
+        vehicleService.rememberForRide(driverId, vehicle, request.getSavedVehicleId(), Boolean.TRUE.equals(request.getSaveVehicle())); // Remember the vehicle for next time
+        return saved;
     }
 
     public Ride getRideById(Long id) {
@@ -154,11 +176,33 @@ public class RideService {
 
     // Makes sure the driver gave an end time and that it comes after the departure time
     private void validateTripWindow(LocalDateTime departureTime, LocalDateTime arrivalTime) {
+        if (departureTime == null) { // Driver left the start time empty
+            throw new RuntimeException("Departure time is required"); // Becomes HTTP 400
+        }
+        if (departureTime.isBefore(LocalDateTime.now())) { // A ride cannot start in the past
+            throw new RuntimeException("Departure time must be in the future"); // Becomes HTTP 400
+        }
         if (arrivalTime == null) { // Driver left the end time empty
             throw new RuntimeException("Arrival time is required"); // Becomes HTTP 400 via GlobalExceptionHandler
         }
         if (departureTime == null || !arrivalTime.isAfter(departureTime)) { // End must be strictly after start
             throw new RuntimeException("Arrival time must be after departure time"); // Becomes HTTP 400
+        }
+    }
+
+    // Trims a place name and makes sure something was entered
+    private String cleanPlace(String value, String label) {
+        String clean = value == null ? "" : value.trim().replaceAll("\\s+", " "); // Trim and collapse spaces
+        if (clean.isEmpty() || clean.length() > 100) { // Required, and short enough for the column
+            throw new RuntimeException(label + " is required (up to 100 characters)"); // Becomes HTTP 400
+        }
+        return clean; // Ready to store
+    }
+
+    // A price is a whole-rupee style amount between 1 and 99,999 per seat
+    private void validatePrice(Double price) {
+        if (price == null || price < 1 || price > 99999) { // Missing, free or unreasonable
+            throw new RuntimeException("Price per seat must be between 1 and 99999"); // Becomes HTTP 400
         }
     }
 

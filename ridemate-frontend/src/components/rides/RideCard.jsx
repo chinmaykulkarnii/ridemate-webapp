@@ -13,7 +13,7 @@ const vehicleLabel = (type) => (type ? type.charAt(0) + type.slice(1).toLowerCas
 // One ride in the search results
 const RideCard = ({ ride, seats }) => { // seats = how many seats the passenger searched for
   const seatsLeft = ride.availableSeats; // Free seats right now
-  const vehicle = [vehicleLabel(ride.vehicleType), ride.vehicleModel].filter(Boolean).join(' · '); // "Car · Swift Dzire"
+  const vehicle = [vehicleLabel(ride.vehicleType), [ride.vehicleColor, ride.vehicleModel].filter(Boolean).join(' ')].filter(Boolean).join(' · '); // "Car · White Swift Dzire"
 
   return (
     <article className="flex flex-wrap items-stretch gap-x-8 gap-y-5 rounded-2xl border border-slate-200 bg-white p-5 transition-shadow hover:shadow-md sm:p-6">
@@ -49,7 +49,9 @@ const RideCard = ({ ride, seats }) => { // seats = how many seats the passenger 
         <span className="text-sm text-slate-600">{seatsLabel(seatsLeft)} left</span>
         {seatsLeft === 1 && <Badge variant="warning">Last seat</Badge>}
         {ride.womenOnly && <Badge>Women only</Badge>}
-        {ride.petFriendly && <Badge>Pet friendly</Badge>}
+        {ride.noSmoking && <Badge>No smoking</Badge>} {/* Driver does not allow smoking */}
+        {ride.maxTwoInBack && <Badge>Max 2 in back</Badge>} {/* Comfortable back seat */}
+        {ride.acOn === true && <Badge>AC</Badge>} {/* Only shown when the driver said AC is on */}
       </div>
     </article>
   );

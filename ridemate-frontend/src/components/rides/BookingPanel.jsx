@@ -82,6 +82,8 @@ const BookingPanel = ({ ride, initialSeats }) => {
   });
   const hasErrors = draftErrors.some((errors) => Object.keys(errors).length > 0); // Is anything wrong?
   const total = seats * ride.pricePerSeat; // Price of the whole booking
+  // On a women-only ride every traveller must be female (the server checks this too)
+  const womenOnlyBlocked = ride.womenOnly === true && [...pickedPeople, ...visibleDrafts].some((p) => p.gender && p.gender !== 'FEMALE');
 
   // ---------- Handlers ----------
   // Changes the seat count; ticked people beyond the new count are dropped
@@ -113,6 +115,10 @@ const BookingPanel = ({ ride, initialSeats }) => {
 
   // Sends the booking request
   const submit = async () => {
+    if (womenOnlyBlocked) {
+      toast.error('This is a women-only ride, so every passenger must be a woman'); // Explain the rule
+      return;
+    }
     if (hasErrors) {
       setShowErrors(true); // Reveal the error messages
       toast.error('Please complete the passenger details'); // Tell the user why nothing happened
@@ -186,6 +192,13 @@ const BookingPanel = ({ ride, initialSeats }) => {
           onSavedUpdated={savedUpdated}
           onSavedRemoved={savedRemoved}
         />
+      )}
+
+      {/* Women-only rides: state the rule up front, and turn red if a traveller breaks it */}
+      {ride.womenOnly && (
+        <p role={womenOnlyBlocked ? 'alert' : undefined} className={`text-[13px] font-medium ${womenOnlyBlocked ? 'text-red-700' : 'text-slate-600'}`}>
+          Women-only ride: every passenger must be a woman.
+        </p>
       )}
 
       {/* Price summary */}

@@ -7,6 +7,7 @@ import com.ridemate.model.PassengerInfo; // One validated traveller
 import com.ridemate.model.Ride;
 import com.ridemate.model.User;
 import com.ridemate.model.enums.BookingStatus;
+import com.ridemate.model.Gender; // Used for the women-only check
 import com.ridemate.repository.BookingRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,7 +43,7 @@ public class BookingService {
             throw new RuntimeException("Select at least one seat"); // Becomes HTTP 400
         }
 
-        List<PassengerInfo> travellers = buildTravellers(request, seats); // Validated details of everyone travelling
+        List<PassengerInfo> travellers = buildTravellers(request, seats, ride); // Validated details of everyone travelling
 
         checkForTimeConflict(bookerId, ride); // Reject if the user is already busy during this ride
 
@@ -73,7 +74,7 @@ public class BookingService {
     }
 
     // Checks that exactly one valid, different traveller was given for every seat
-    private List<PassengerInfo> buildTravellers(BookingRequest request, int seats) {
+    private List<PassengerInfo> buildTravellers(BookingRequest request, int seats, Ride ride) {
         List<PassengerRequest> given = request.getPassengers(); // What the browser sent
         if (given == null || given.size() != seats) { // One traveller per seat, no more and no less
             throw new RuntimeException("Add the details of each of the " + seats + " passenger(s)"); // Becomes HTTP 400
@@ -82,6 +83,9 @@ public class BookingService {
         Set<String> seen = new HashSet<>(); // Name + age + gender keys already used
         for (PassengerRequest item : given) { // Check each traveller
             PassengerInfo info = PassengerService.validate(item); // Throws a readable message when invalid
+            if (Boolean.TRUE.equals(ride.getWomenOnly()) && info.getGender() != Gender.FEMALE) { // Women-only rides take women only
+                throw new RuntimeException("This is a women-only ride, so every passenger must be a woman"); // Becomes HTTP 400
+            }
             String key = info.getName().toLowerCase() + "|" + info.getAge() + "|" + info.getGender(); // Identity of this traveller
             if (!seen.add(key)) { // Already used on this booking
                 throw new RuntimeException(info.getName() + " is listed twice. Each passenger must be different"); // Becomes HTTP 400

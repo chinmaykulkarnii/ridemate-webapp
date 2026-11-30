@@ -55,6 +55,20 @@ public class Ride {
 
     private String vehicleModel;
     private String vehicleNumber;
+    private String vehicleColor; // Body colour from a fixed list (e.g. "White"); empty on older rides
+
+    // Air conditioning during this ride: true = on, false = off, null = the driver did not say
+    private Boolean acOn;
+
+    // True when the driver does not allow smoking in the vehicle
+    @Builder.Default
+    @Column(nullable = false)
+    private Boolean noSmoking = false;
+
+    // True when at most two passengers share the back seat (cars only), so the ride stays comfortable
+    @Builder.Default
+    @Column(nullable = false)
+    private Boolean maxTwoInBack = false;
     private String additionalInfo;
 
     // Distance and duration
