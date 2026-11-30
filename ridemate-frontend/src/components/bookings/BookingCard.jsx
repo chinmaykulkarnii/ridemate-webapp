@@ -6,6 +6,7 @@ import { Avatar } from '../ui/avatar'; // Initials circle
 import { Rating } from '../ui/rating'; // Star + score, or a label
 import { RouteTimeline } from '../ui/route-timeline'; // Times, dots and places
 import { formatDay, fullName, seatsLabel } from '../../lib/format'; // Display helpers
+import { driverEmptyLabel } from '../../lib/driver'; // "New driver" rule
 import PassengerSummary from '../passengers/PassengerSummary'; // Name · age · gender lines
 
 // Status chip text and colour for every booking status
@@ -75,7 +76,7 @@ const BookingCard = ({ booking, isDriver, busy, onConfirm, onDecline, onCancel }
           <Rating
             average={other.averageRating}
             count={other.totalRatings}
-            emptyLabel={isDriver ? 'No ratings yet' : 'New driver'}
+            emptyLabel={isDriver ? 'No ratings yet' : driverEmptyLabel(other)}
           />
         </div>
         <span className="text-[15px] font-semibold text-slate-900">

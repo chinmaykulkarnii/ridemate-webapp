@@ -17,6 +17,7 @@ import java.util.ArrayList; // Builds the validated traveller list
 import java.util.HashSet; // Detects the same traveller listed twice
 import java.util.List;
 import java.util.Set; // Set type for the duplicate check
+import java.util.stream.Collectors; // Collects the drivers of a list of bookings
 
 @Service
 @RequiredArgsConstructor
@@ -278,6 +279,7 @@ public class BookingService {
         if (!isPassenger && !isDriver) { // Anyone else
             throw new RuntimeException("Booking not found"); // Do not reveal that it exists
         }
+        userService.attachCompletedRides(List.of(booking.getRide().getDriver())); // For the driver's "New driver" label
         return booking; // Allowed
     }
 
@@ -287,7 +289,9 @@ public class BookingService {
     }
 
     public List<Booking> getBookingsByPassenger(Long passengerId) {
-        return bookingRepository.findByPassengerId(passengerId);
+        List<Booking> bookings = bookingRepository.findByPassengerId(passengerId);
+        userService.attachCompletedRides(bookings.stream().map(b -> b.getRide().getDriver()).collect(Collectors.toList())); // For the driver's "New driver" label
+        return bookings;
     }
 
     public List<Booking> getBookingsByDriver(Long driverId) {

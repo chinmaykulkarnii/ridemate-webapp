@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -69,26 +70,34 @@ public class RideService {
     }
 
     public Ride getRideById(Long id) {
-        return rideRepository.findById(id)
+        Ride ride = rideRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Ride not found"));
+        userService.attachCompletedRides(List.of(ride.getDriver())); // Lets the screen decide "New driver"
+        return ride;
     }
 
     public List<Ride> getRidesByDriver(Long driverId) {
-        return rideRepository.findByDriverId(driverId);
+        return withDriverStats(rideRepository.findByDriverId(driverId));
+    }
+
+    // Adds each driver's completed-rides count to a list of rides before it leaves the service
+    private List<Ride> withDriverStats(List<Ride> rides) {
+        userService.attachCompletedRides(rides.stream().map(Ride::getDriver).collect(Collectors.toList()));
+        return rides;
     }
 
     public List<Ride> searchRides(String origin, String destination,
                                   LocalDateTime departureTime, LocalDateTime endTime, Integer seatsRequired,
                                   Long searcherId) { // searcherId = logged-in user, whose own rides are hidden
-        return rideRepository.searchRides(origin, destination, departureTime, endTime, seatsRequired, searcherId); // endTime = end of the chosen day
+        return withDriverStats(rideRepository.searchRides(origin, destination, departureTime, endTime, seatsRequired, searcherId)); // endTime = end of the chosen day
     }
 
     public List<Ride> searchRidesWithFilters(String origin, String destination,
                                              LocalDateTime departureTime, LocalDateTime endTime, Integer seatsRequired,
                                              VehicleType vehicleType, Double maxPrice,
                                              Long searcherId) { // searcherId = logged-in user, whose own rides are hidden
-        return rideRepository.searchRidesWithFilters(origin, destination,
-                departureTime, endTime, seatsRequired, vehicleType, maxPrice, searcherId); // endTime = end of the chosen day
+        return withDriverStats(rideRepository.searchRidesWithFilters(origin, destination,
+                departureTime, endTime, seatsRequired, vehicleType, maxPrice, searcherId)); // endTime = end of the chosen day
     }
 
     // Driver cancels a ride: closes the ride, cancels open bookings, notifies passengers,

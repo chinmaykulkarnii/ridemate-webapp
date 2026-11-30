@@ -18,5 +18,8 @@ public interface MessageMongoRepository extends MongoRepository<MessageDocument,
 
     List<MessageDocument> findByReceiverIdAndIsReadFalse(Long receiverId);
 
+    // Unread messages that one particular person sent to the receiver
+    List<MessageDocument> findByReceiverIdAndSenderIdAndIsReadFalse(Long receiverId, Long senderId);
+
     List<MessageDocument> findBySenderIdOrReceiverIdOrderByCreatedAtDesc(Long senderId, Long receiverId);
 }

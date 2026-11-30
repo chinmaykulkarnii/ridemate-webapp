@@ -16,6 +16,18 @@ export const messageService = {
     return response.data;
   },
 
+  // Sends a message; the sender is the logged-in user (the server decides), the reply is the saved message
+  send: async (receiverId, content) => {
+    const response = await api.post('/messages', { receiverId, content });
+    return response.data;
+  },
+
+  // Marks everything the other person sent as read (called when a chat is open)
+  markConversationRead: async (userId) => {
+    const response = await api.put(`/messages/conversation/${userId}/read`);
+    return response.data;
+  },
+
   markAsRead: async (messageId) => {
     const response = await api.put(`/messages/${messageId}/read`);
     return response.data;

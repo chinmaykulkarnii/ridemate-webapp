@@ -1,5 +1,6 @@
 package com.ridemate.controller;
 
+import com.ridemate.dto.request.ProfileUpdateRequest; // Checked profile fields
 import com.ridemate.model.User;
 import com.ridemate.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -28,12 +29,12 @@ public class UserController {
 
     @PutMapping("/{id}")
     public ResponseEntity<User> updateUser(@PathVariable Long id,
-                                           @RequestBody User userDetails,
+                                           @RequestBody ProfileUpdateRequest request,
                                            Authentication authentication) {
         User currentUser = userService.getUserByEmail(authentication.getName());
         if (!currentUser.getId().equals(id)) {
             return ResponseEntity.status(403).build();
         }
-        return ResponseEntity.ok(userService.updateUser(id, userDetails));
+        return ResponseEntity.ok(userService.updateProfile(id, request));
     }
 }

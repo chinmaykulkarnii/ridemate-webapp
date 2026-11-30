@@ -35,6 +35,12 @@ public class User {
     private String phoneNumber;
     private String profilePicture;
 
+    @Column(length = 60)
+    private String city; // Home city or area, shown on the profile (optional)
+
+    @Column(length = 200)
+    private String about; // Short "about me" text shown to others (optional)
+
     @Column
     private String provider;  // LOCAL, GOOGLE, GITHUB
 
@@ -98,6 +104,11 @@ public class User {
     @Builder.Default
     @Column(nullable = false)
     private Integer cancelledRidesCount = 0;
+
+    // Rides this user, as a driver, has finished with passengers. Worked out when needed (see
+    // UserService.attachCompletedRides) and never stored; the app uses it for the "New driver" label.
+    @Transient
+    private Long completedRides;
 
     @Builder.Default
     @Column(nullable = false)

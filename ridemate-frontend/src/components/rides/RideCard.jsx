@@ -6,6 +6,7 @@ import { Avatar } from '../ui/avatar'; // Initials circle
 import { Rating } from '../ui/rating'; // Star + score, or a "new driver" label
 import { RouteTimeline } from '../ui/route-timeline'; // Times, dots and places
 import { fullName, seatsLabel } from '../../lib/format'; // Display helpers
+import { driverEmptyLabel } from '../../lib/driver'; // "New driver" rule
 
 // "CAR" -> "Car", "BIKE" -> "Bike"
 const vehicleLabel = (type) => (type ? type.charAt(0) + type.slice(1).toLowerCase() : '');
@@ -44,7 +45,7 @@ const RideCard = ({ ride, seats }) => { // seats = how many seats the passenger 
       <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-slate-200 pt-4">
         <Avatar person={ride.driver} size="sm" />
         <span className="text-[15px] font-semibold text-slate-900">{fullName(ride.driver)}</span>
-        <Rating average={ride.driver.averageRating} count={ride.driver.totalRatings} emptyLabel="New driver" />
+        <Rating average={ride.driver.averageRating} count={ride.driver.totalRatings} emptyLabel={driverEmptyLabel(ride.driver)} />
         <Badge variant="secondary">{vehicle}</Badge>
         <span className="text-sm text-slate-600">{seatsLabel(seatsLeft)} left</span>
         {seatsLeft === 1 && <Badge variant="warning">Last seat</Badge>}

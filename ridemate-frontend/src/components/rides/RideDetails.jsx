@@ -10,6 +10,7 @@ import { Avatar } from '../ui/avatar'; // Initials circle
 import { Rating } from '../ui/rating'; // Star + score
 import { RouteTimeline } from '../ui/route-timeline'; // Times, dots and places
 import { formatDay, fullName } from '../../lib/format'; // Display helpers
+import { completedRidesLabel, driverEmptyLabel } from '../../lib/driver'; // "New driver" rule
 import { formatPlate } from '../../lib/vehicles'; // "MH12AB1234" -> "MH 12 AB 1234"
 import BookingPanel from './BookingPanel'; // The "Request this ride" box
 
@@ -208,9 +209,9 @@ const RideDetails = () => {
                     <BadgeCheck className="h-5 w-5 shrink-0 text-indigo-600" aria-label="ID verified" />
                   )}
                 </div>
-                <Rating average={ride.driver.averageRating} count={ride.driver.totalRatings} emptyLabel="New driver" />
-                {ride.driver.totalRidesOffered > 0 && (
-                  <p className="text-sm text-slate-600">{ride.driver.totalRidesOffered} rides offered</p>
+                <Rating average={ride.driver.averageRating} count={ride.driver.totalRatings} emptyLabel={driverEmptyLabel(ride.driver)} />
+                {ride.driver.completedRides > 0 && (
+                  <p className="text-sm text-slate-600">{completedRidesLabel(ride.driver.completedRides)}</p>
                 )}
               </div>
             </div>

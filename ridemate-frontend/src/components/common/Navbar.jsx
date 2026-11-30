@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'; // NavLink knows 
 import { Bell, LogOut, Menu, User, X } from 'lucide-react'; // Icons used in the bar
 import { useAuth } from '../../context/AuthContext'; // Gives us the logged-in user and logout()
 import { useNotifications } from '../../context/NotificationContext'; // Gives us the unread count for the bell
+import { useChat } from '../../context/ChatContext'; // Gives us the unread message count
 import { Button } from '../ui/button'; // Shared button styles for Log in / Sign up
 
 // Main navigation entries, in the order shown in the design
@@ -22,6 +23,16 @@ const navLinkClass = ({ isActive }) =>
       : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900' // Other pages
   }`;
 
+// Small indigo pill with the number of unread messages, shown next to the Messages link
+const MessageCount = ({ count }) => (
+  <span
+    aria-label={`${count} unread messages`}
+    className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1.5 text-[12px] font-semibold text-white"
+  >
+    {count > 99 ? '99+' : count}
+  </span>
+);
+
 // RideMate logo mark: indigo rounded square with a curved route between two stops
 const LogoMark = () => (
   <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
@@ -35,6 +46,7 @@ const LogoMark = () => (
 const Navbar = () => {
   const { logout, isAuthenticated } = useAuth(); // Login state and the logout action
   const { unreadCount } = useNotifications(); // How many notifications are unread
+  const { unreadTotal } = useChat(); // How many chat messages are unread
   const navigate = useNavigate(); // Lets us redirect after logout
   const [menuOpen, setMenuOpen] = useState(false); // Mobile menu visibility
 
@@ -66,6 +78,7 @@ const Navbar = () => {
               {NAV_LINKS.map((link) => (
                 <NavLink key={link.to} to={link.to} className={navLinkClass}>
                   {link.label}
+                  {link.to === '/messages' && unreadTotal > 0 && <MessageCount count={unreadTotal} />}
                 </NavLink>
               ))}
             </nav>
@@ -138,6 +151,7 @@ const Navbar = () => {
             {NAV_LINKS.map((link) => (
               <NavLink key={link.to} to={link.to} className={navLinkClass} onClick={() => setMenuOpen(false)}>
                 {link.label}
+                {link.to === '/messages' && unreadTotal > 0 && <MessageCount count={unreadTotal} />}
               </NavLink>
             ))}
             <button

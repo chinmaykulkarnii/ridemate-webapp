@@ -1,6 +1,7 @@
 package com.ridemate.service;
 
 import com.ridemate.document.NotificationDocument;
+import com.ridemate.model.User; // Needed for the email the live push is addressed to
 import com.ridemate.repository.mongo.NotificationMongoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -22,8 +23,8 @@ public class NotificationService {
 
     // Creates a notification that opens the given in-app path (e.g. "/my-rides?ride=5") when clicked
     public NotificationDocument createNotification(Long userId, String title, String message, String link) {
-        // Validate user exists
-        userService.getUserById(userId);
+        // Validate user exists (we also need their email below)
+        User user = userService.getUserById(userId);
 
         NotificationDocument notification = NotificationDocument.builder()
                 .userId(userId)
@@ -35,8 +36,9 @@ public class NotificationService {
         NotificationDocument savedNotification = notificationMongoRepository.save(notification);
 
         // Send real-time notification via WebSocket
+        // The WebSocket session is known by the login name (the email), so that is the address
         messagingTemplate.convertAndSendToUser(
-                userId.toString(),
+                user.getEmail(),
                 "/queue/notifications",
                 savedNotification
         );

@@ -76,8 +76,12 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  // Merges fresh details (e.g. a new name after a profile edit) into the stored user
+  const updateUser = (changes) => setUser((previous) => (previous ? { ...previous, ...changes } : previous));
+
   const value = {
     user,
+    updateUser,
     login,
     loginWithOAuth,
     signup,

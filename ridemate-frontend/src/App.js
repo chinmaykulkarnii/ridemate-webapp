@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { NotificationProvider } from './context/NotificationContext';
+import { ChatProvider } from './context/ChatContext'; // Live conversations and unread count
 import { ToastProvider } from './context/ToastContext';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import ProtectedRoute from './components/common/ProtectedRoute';
@@ -45,6 +46,7 @@ function App() {
       <Router>
         <AuthProvider>
           <NotificationProvider>
+            <ChatProvider>
             <ToastProvider>
               {/* Full-height column: navbar on top, content grows, footer at the bottom */}
               <div className="app flex min-h-screen flex-col">
@@ -109,6 +111,7 @@ function App() {
             </Layout>
           </div>
         </ToastProvider>
+            </ChatProvider>
           </NotificationProvider>
         </AuthProvider>
       </Router>

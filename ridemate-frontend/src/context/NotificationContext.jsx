@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { useAuth } from './AuthContext';
-import { websocketService } from '../services/websocketService';
+import { websocketService, NOTIFICATIONS_DESTINATION } from '../services/websocketService';
 import { notificationService } from '../services/notificationService';
 
 const NotificationContext = createContext();
@@ -13,17 +13,20 @@ export const NotificationProvider = ({ children }) => {
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    if (user) {
-      loadNotifications();
-      connectWebSocket();
+    if (!user) {
+      websocketService.disconnect(); // Logged out: close the shared connection
+      return undefined;
     }
-
-    return () => {
-      if (user) {
-        websocketService.disconnect();
-      }
-    };
-  }, [user]);
+    loadNotifications();
+    websocketService.connect(); // Open the shared connection (does nothing if already open)
+    // Listen for live notifications; the service activates this as soon as the connection is ready
+    const stopListening = websocketService.subscribe(NOTIFICATIONS_DESTINATION, (notification) => {
+      setNotifications(prev => [notification, ...prev]);
+      setUnreadCount(prev => prev + 1);
+    });
+    return stopListening; // Stop listening when the user changes or the page closes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const loadNotifications = async () => {
     try {
@@ -33,15 +36,6 @@ export const NotificationProvider = ({ children }) => {
     } catch (error) {
       console.error('Failed to load notifications:', error);
     }
-  };
-
-  const connectWebSocket = () => {
-    websocketService.connect();
-
-    websocketService.subscribeToNotifications(user.id, (notification) => {
-      setNotifications(prev => [notification, ...prev]);
-      setUnreadCount(prev => prev + 1);
-    });
   };
 
   const markAsRead = async (notificationId) => {
