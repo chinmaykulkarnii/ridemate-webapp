@@ -6,11 +6,13 @@ import { vehicleService } from '../../services/vehicleService'; // The driver's 
 import { useToast } from '../../context/ToastContext'; // Success / error pop-ups
 import { Button } from '../ui/button'; // Shared button
 import { Input } from '../ui/input'; // Shared text input
+import LocationPicker from '../places/LocationPicker'; // Search a place, use my location, or set it on the map
 import VehiclePicker from '../vehicles/VehiclePicker'; // "Which vehicle are you driving?"
 import { EMPTY_VEHICLE, maxSeatsFor, validateVehicle } from '../../lib/vehicles'; // Vehicle rules
 import { formatDuration } from '../../lib/format'; // "2h 30m"
 
 const NEW = 'new'; // Vehicle choice meaning "a vehicle that is not saved yet"
+const PIN_HINT = 'Pick a suggestion, use your location or drop a pin, so nearby passengers can find your ride.'; // Shown when only text was typed
 const labelClass = 'text-[13px] font-semibold text-slate-600'; // Small label above each field
 const errorClass = 'text-[13px] font-medium text-red-700'; // Red message under a field
 const checkboxClass = 'mt-0.5 h-[18px] w-[18px] shrink-0 accent-indigo-600'; // Tick box look
@@ -84,7 +86,7 @@ const CreateRide = () => {
   const toast = useToast(); // Pop-up messages
 
   // Route, times, price and notes
-  const [form, setForm] = useState({ origin: '', destination: '', departureTime: '', arrivalTime: '', price: '', notes: '' });
+  const [form, setForm] = useState({ origin: '', destination: '', originLat: null, originLng: null, destinationLat: null, destinationLng: null, departureTime: '', arrivalTime: '', price: '', notes: '' });
   const [seats, setSeats] = useState(1); // Seats offered (limited by the vehicle below)
   const [prefs, setPrefs] = useState({ womenOnly: false, noSmoking: false, maxTwoInBack: false, ac: 'UNSPECIFIED' }); // Optional ride rules
   const [saved, setSaved] = useState([]); // The driver's saved vehicles
@@ -125,6 +127,8 @@ const CreateRide = () => {
 
   // ---------- Handlers ----------
   const setField = (name, value) => setForm((previous) => ({ ...previous, [name]: value })); // Updates one form field
+  // Stores a chosen place: the name shown in the box plus its exact map point (null until one is chosen)
+  const setPlace = (key, place) => setForm((previous) => ({ ...previous, [key]: place.text, [`${key}Lat`]: place.lat, [`${key}Lng`]: place.lng }));
   const setPref = (name, value) => setPrefs((previous) => ({ ...previous, [name]: value })); // Updates one preference
 
   // A saved vehicle was edited: replace it in the list
@@ -151,6 +155,10 @@ const CreateRide = () => {
       await rideService.createRide({
         origin: form.origin.trim(), // Cleaned place names
         destination: form.destination.trim(),
+        originLat: form.originLat, // Exact map points (null when the driver only typed a name)
+        originLng: form.originLng,
+        destinationLat: form.destinationLat,
+        destinationLng: form.destinationLng,
         departureTime: form.departureTime, // "YYYY-MM-DDTHH:mm" is what the backend expects
         arrivalTime: form.arrivalTime,
         vehicleType: vehicle.vehicleType, // CAR or BIKE
@@ -191,10 +199,10 @@ const CreateRide = () => {
         <Section title="Route">
           <div className="flex flex-wrap gap-3">
             <Field id="ride-origin" label="From" error={shown(rideErrors.origin)} className="flex-[1_1_240px]">
-              <Input id="ride-origin" value={form.origin} onChange={(e) => setField('origin', e.target.value)} placeholder="Starting place" maxLength={100} aria-invalid={!!shown(rideErrors.origin)} autoComplete="off" />
+              <LocationPicker id="ride-origin" value={{ text: form.origin, lat: form.originLat, lng: form.originLng }} onChange={(place) => setPlace('origin', place)} placeholder="Starting place" invalid={!!shown(rideErrors.origin)} unpinnedHint={PIN_HINT} />
             </Field>
             <Field id="ride-destination" label="To" error={shown(rideErrors.destination)} className="flex-[1_1_240px]">
-              <Input id="ride-destination" value={form.destination} onChange={(e) => setField('destination', e.target.value)} placeholder="Destination" maxLength={100} aria-invalid={!!shown(rideErrors.destination)} autoComplete="off" />
+              <LocationPicker id="ride-destination" value={{ text: form.destination, lat: form.destinationLat, lng: form.destinationLng }} onChange={(place) => setPlace('destination', place)} placeholder="Destination" invalid={!!shown(rideErrors.destination)} unpinnedHint={PIN_HINT} />
             </Field>
           </div>
         </Section>

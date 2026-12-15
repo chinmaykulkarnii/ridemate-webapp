@@ -8,6 +8,10 @@ import java.time.LocalDateTime;
 public class RideRequest {
     private String origin;
     private String destination;
+    private Double originLat; // Exact starting point picked on the screen (optional; older clients send none)
+    private Double originLng;
+    private Double destinationLat; // Exact drop point (optional)
+    private Double destinationLng;
     private LocalDateTime departureTime;
     private LocalDateTime arrivalTime; // Expected end time of the trip, sent by the driver
     private VehicleType vehicleType;

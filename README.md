@@ -283,6 +283,18 @@ npm test
 2. Build production bundle: `npm run build`
 3. Serve `build/` directory with nginx or hosting service
 
+## 📍 Location Search Setup
+
+Post-a-ride and Search-rides offer three ways to pick a place: type to search, **Use my location**, or **Set on map**.
+
+1. Get a free API key at <https://maps.olakrutrim.com> (Ola Maps).
+2. Export it before starting the backend (it is read from the environment and never committed):
+   `export OLA_MAPS_API_KEY=your-key-here`
+3. Optional but recommended once you have many rides, a MySQL index for the nearby-rides query:
+   `CREATE INDEX idx_rides_origin_geo ON rides (origin_lat, origin_lng);`
+
+How "nearest pickup first" works: a bounding-box range query narrows candidates, the Haversine formula trims them to a true circle, and a bounded max-heap keeps the closest 50. The map provider sits behind the `GeocodingService` interface, so it can be swapped without touching the rest of the code. Without a key, search shows a friendly message and the GPS and map-pin options still work.
+
 ## 📝 Environment Variables
 
 Create `.env` files for local development:

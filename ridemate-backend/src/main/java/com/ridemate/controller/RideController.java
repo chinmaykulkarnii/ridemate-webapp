@@ -1,5 +1,6 @@
 package com.ridemate.controller;
 
+import com.ridemate.dto.request.NearbyRideQuery; // Settings for a "near my pickup point" search
 import com.ridemate.dto.request.RideRequest;
 import com.ridemate.dto.request.SeatsUpdateRequest;
 import com.ridemate.model.Ride;
@@ -51,6 +52,11 @@ public class RideController {
             @RequestParam(defaultValue = "1") Integer seatsRequired,
             @RequestParam(required = false) VehicleType vehicleType,
             @RequestParam(required = false) Double maxPrice,
+            @RequestParam(required = false) Double originLat, // Passenger's pinned pickup point (optional)
+            @RequestParam(required = false) Double originLng,
+            @RequestParam(required = false) Double destinationLat, // Passenger's pinned drop point (optional)
+            @RequestParam(required = false) Double destinationLng,
+            @RequestParam(defaultValue = "5") Double radiusKm, // How far from the pickup point a ride may start
             Authentication authentication) { // Spring injects the logged-in user's authentication
 
         User searcher = userService.getUserByEmail(authentication.getName()); // Look up who is searching
@@ -65,6 +71,12 @@ public class RideController {
         LocalDateTime searchFrom = searchDate.equals(today) ? LocalDateTime.now() : searchDate.atStartOfDay();
         // End of the search window = start of the next day, so only the chosen date is covered
         LocalDateTime searchTo = searchDate.plusDays(1).atStartOfDay();
+
+        if (originLat != null || originLng != null) { // A pickup point was pinned: search by distance, nearest first
+            return ResponseEntity.ok(rideService.searchNearby(new NearbyRideQuery(
+                    originLat, originLng, destinationLat, destinationLng, destination,
+                    radiusKm, searchFrom, searchTo, seatsRequired, vehicleType, maxPrice, searcher.getId())));
+        }
 
         if (vehicleType != null || maxPrice != null) {
             return ResponseEntity.ok(rideService.searchRidesWithFilters(

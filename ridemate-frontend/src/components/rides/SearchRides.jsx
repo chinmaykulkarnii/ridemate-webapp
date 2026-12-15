@@ -6,6 +6,7 @@ import { Button } from '../ui/button'; // Shared button
 import { Input } from '../ui/input'; // Shared input
 import { formatDay } from '../../lib/format'; // "Mon, 30 Nov"
 import RideCard from './RideCard'; // One result
+import LocationPicker from '../places/LocationPicker'; // Search a place, use my location, or set it on the map
 import './SearchRides.css'; // Kept loaded on purpose: Login, Signup, Profile and CreateRide still use its shared form styles
 
 // Today as YYYY-MM-DD in the user's own time zone (used as the default and minimum date)
@@ -19,6 +20,13 @@ const TIME_BUCKETS = [
   { key: 'evening', label: 'Evening, after 18:00', test: (hour) => hour >= 18 },
 ];
 
+// Ways to order the results; "best" keeps the server's order (nearest pickup first when a pickup point was pinned)
+const SORTS = {
+  best: { compare: () => 0 },
+  earliest: { compare: (a, b) => new Date(a.departureTime) - new Date(b.departureTime) },
+  cheapest: { compare: (a, b) => a.pricePerSeat - b.pricePerSeat },
+};
+
 // Label above each form field
 const labelClass = 'text-[13px] font-semibold text-slate-600';
 
@@ -27,11 +35,15 @@ const SearchRides = () => {
   const [filters, setFilters] = useState({
     origin: '',
     destination: '',
+    originLat: null, // Exact points, filled when the user picks a suggestion, uses GPS or drops a pin
+    originLng: null,
+    destinationLat: null,
+    destinationLng: null,
     departureDate: todayString(), // Default to today, like the design
     seatsRequired: 1,
   });
   // Sidebar refinements, applied to the results already loaded (no new request needed)
-  const [refine, setRefine] = useState({ car: true, bike: true, time: 'any', womenOnly: false, noSmoking: false, maxTwoInBack: false });
+  const [refine, setRefine] = useState({ car: true, bike: true, time: 'any', womenOnly: false, noSmoking: false, maxTwoInBack: false, sort: 'best' });
   const [rides, setRides] = useState([]); // Results from the server
   const [loading, setLoading] = useState(false); // True while searching
   const [searched, setSearched] = useState(false); // False until the first search
@@ -43,6 +55,9 @@ const SearchRides = () => {
     const { name, value } = e.target; // Which field changed and its new value
     setFilters({ ...filters, [name]: value }); // Copy the old values and replace the changed one
   };
+
+  // Stores a chosen place: the text in the box plus its exact map point (null until one is chosen)
+  const setPlace = (key, place) => setFilters((previous) => ({ ...previous, [key]: place.text, [`${key}Lat`]: place.lat, [`${key}Lng`]: place.lng }));
 
   // Updates one sidebar refinement (checkbox or radio)
   const handleRefine = (e) => {
@@ -63,12 +78,22 @@ const SearchRides = () => {
     setSearched(true); // Reveal the results area
 
     try {
-      const data = await rideService.searchRides({
+      const params = {
         origin: filters.origin.trim(),
         destination: filters.destination.trim(),
         date: filters.departureDate, // Sent to the backend as ?date=YYYY-MM-DD
         seatsRequired: filters.seatsRequired,
-      });
+      };
+      const geo = filters.originLat != null && filters.originLng != null; // Was an exact pickup point chosen?
+      if (geo) { // Then the backend searches by distance and returns the nearest pickups first
+        params.originLat = filters.originLat;
+        params.originLng = filters.originLng;
+        if (filters.destinationLat != null && filters.destinationLng != null) { // Optional exact drop point
+          params.destinationLat = filters.destinationLat;
+          params.destinationLng = filters.destinationLng;
+        }
+      }
+      const data = await rideService.searchRides(params);
 
       // The API may return a plain array or an object holding one
       let ridesArray = [];
@@ -76,7 +101,7 @@ const SearchRides = () => {
       else if (data && Array.isArray(data.rides)) ridesArray = data.rides;
 
       setRides(ridesArray); // Store results
-      setQuery({ origin: filters.origin.trim(), destination: filters.destination.trim(), date: filters.departureDate, seats: Number(filters.seatsRequired) || 1 }); // Remember what was searched for the heading and the seat count
+      setQuery({ origin: filters.origin.trim(), destination: filters.destination.trim(), date: filters.departureDate, seats: Number(filters.seatsRequired) || 1, geo }); // Remember what was searched for the heading and the seat count
     } catch (error) {
       console.error('Search failed:', error); // Keep a trace for debugging
       toast.error('Search failed. Please try again.'); // Tell the user
@@ -95,7 +120,7 @@ const SearchRides = () => {
     const smokeOk = !refine.noSmoking || ride.noSmoking === true; // Only no-smoking rides when ticked
     const backOk = !refine.maxTwoInBack || ride.maxTwoInBack === true; // Only max-2-in-back rides when ticked
     return vehicleOk && timeOk && womenOk && smokeOk && backOk; // A ride must pass every refinement
-  });
+  }).sort((SORTS[refine.sort] || SORTS.best).compare); // Re-order (stable: "best" keeps the server's order)
 
   // Reusable styling for a sidebar checkbox / radio row
   const optionClass = 'flex min-h-8 cursor-pointer items-center gap-2.5 text-[15px] text-slate-900';
@@ -118,15 +143,15 @@ const SearchRides = () => {
         <form
           onSubmit={handleSearch}
           aria-label="Search rides"
-          className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
+          className="flex flex-wrap items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
         >
-          <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-1.5">
+          <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-1.5">
             <label htmlFor="origin" className={labelClass}>Leaving from</label>
-            <Input id="origin" name="origin" value={filters.origin} onChange={handleChange} placeholder="City or area" required />
+            <LocationPicker id="origin" value={{ text: filters.origin, lat: filters.originLat, lng: filters.originLng }} onChange={(place) => setPlace('origin', place)} placeholder="Area, street, tower or landmark" required />
           </div>
-          <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-1.5">
+          <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-1.5">
             <label htmlFor="destination" className={labelClass}>Going to</label>
-            <Input id="destination" name="destination" value={filters.destination} onChange={handleChange} placeholder="City or area" required />
+            <LocationPicker id="destination" value={{ text: filters.destination, lat: filters.destinationLat, lng: filters.destinationLng }} onChange={(place) => setPlace('destination', place)} placeholder="Area, street, tower or landmark" required />
           </div>
           <div className="flex min-w-0 flex-[1_1_180px] flex-col gap-1.5">
             <label htmlFor="departureDate" className={labelClass}>Date</label>
@@ -136,7 +161,7 @@ const SearchRides = () => {
             <label htmlFor="seatsRequired" className={labelClass}>Passengers</label>
             <Input id="seatsRequired" name="seatsRequired" type="number" min="1" max="8" value={filters.seatsRequired} onChange={handleChange} required />
           </div>
-          <Button type="submit" size="lg" disabled={loading} className="h-12 flex-none">
+          <Button type="submit" size="lg" disabled={loading} className="mt-[26px] h-12 flex-none"> {/* mt aligns the button with the input row, below the field labels */}
             {loading ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -170,6 +195,7 @@ const SearchRides = () => {
               {!loading && (
                 <p className="text-[15px] text-slate-600">
                   {query?.date && `${formatDay(`${query.date}T00:00:00`)} · `}
+                  {query?.geo && 'Within 5 km of your pickup · '}
                   {visibleRides.length} {visibleRides.length === 1 ? 'ride' : 'rides'} available
                 </p>
               )}
@@ -179,6 +205,22 @@ const SearchRides = () => {
               {/* Sidebar filters */}
               <aside aria-label="Filters" className="flex max-w-[300px] flex-[1_1_240px] flex-col gap-6 rounded-2xl border border-slate-200 bg-white p-5">
                 <h3 className="text-base font-semibold text-slate-900">Filters</h3>
+
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-2 p-0 text-[13px] font-semibold text-slate-600">Sort by</legend>
+                  <label className={optionClass}>
+                    <input type="radio" name="sort" value="best" checked={refine.sort === 'best'} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
+                    {query?.geo ? 'Nearest pickup' : 'Best match'}
+                  </label>
+                  <label className={optionClass}>
+                    <input type="radio" name="sort" value="earliest" checked={refine.sort === 'earliest'} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
+                    Earliest departure
+                  </label>
+                  <label className={optionClass}>
+                    <input type="radio" name="sort" value="cheapest" checked={refine.sort === 'cheapest'} onChange={handleRefine} className="h-[18px] w-[18px] accent-indigo-600" />
+                    Lowest price
+                  </label>
+                </fieldset>
 
                 <fieldset className="flex flex-col gap-2">
                   <legend className="mb-2 p-0 text-[13px] font-semibold text-slate-600">Vehicle</legend>

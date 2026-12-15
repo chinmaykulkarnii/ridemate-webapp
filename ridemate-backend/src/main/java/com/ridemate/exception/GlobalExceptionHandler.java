@@ -1,5 +1,6 @@
 package com.ridemate.exception;
 
+import com.ridemate.geo.GeocodingUnavailableException; // Map provider missing or down
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -21,6 +22,17 @@ public class GlobalExceptionHandler {
         body.put("status", HttpStatus.NOT_FOUND.value());
 
         return new ResponseEntity<>(body, HttpStatus.NOT_FOUND);
+    }
+
+    // The map provider is not configured or cannot be reached: 503 tells the screen "try again / use another way"
+    @ExceptionHandler(GeocodingUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleGeocodingUnavailable(GeocodingUnavailableException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", LocalDateTime.now());
+        body.put("message", ex.getMessage());
+        body.put("status", HttpStatus.SERVICE_UNAVAILABLE.value());
+
+        return new ResponseEntity<>(body, HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     @ExceptionHandler(BadCredentialsException.class)

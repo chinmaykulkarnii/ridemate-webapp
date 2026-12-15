@@ -34,6 +34,11 @@ public class Ride {
     private Double destinationLat;
     private Double destinationLng;
 
+    // NOT stored in the database. Filled only by a nearby search: straight-line km from the passenger's
+    // pickup point to this ride's start. Sent to the screen as "pickupDistanceKm".
+    @Transient
+    private Double pickupDistanceKm;
+
     @Column(nullable = false)
     private LocalDateTime departureTime;
 

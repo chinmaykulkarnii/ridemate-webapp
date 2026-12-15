@@ -1,6 +1,10 @@
 package com.ridemate.service;
 
+import com.ridemate.dto.request.NearbyRideQuery; // Bundle of "rides near my pickup point" search settings
 import com.ridemate.dto.request.RideRequest;
+import com.ridemate.geo.BoundingBox; // Rectangle around the pickup point
+import com.ridemate.geo.GeoUtils; // Haversine distance and coordinate checks
+import com.ridemate.geo.NearestSelector; // Keeps only the k nearest rides
 import com.ridemate.dto.request.VehicleRequest; // Cleaned vehicle details
 import com.ridemate.model.Booking;
 import com.ridemate.model.Ride;
@@ -13,7 +17,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import java.util.ArrayList; // Resizable list for matching rides
 import java.util.List;
+import java.util.Locale; // Locale-proof lower-casing for text comparison
 import java.util.stream.Collectors;
 
 @Service
@@ -34,6 +40,8 @@ public class RideService {
             throw new RuntimeException("Origin and destination must be different"); // Becomes HTTP 400
         }
         validateTripWindow(request.getDepartureTime(), request.getArrivalTime()); // Reject a missing, past or backwards time window
+        validateCoordinates(request.getOriginLat(), request.getOriginLng(), "Starting point"); // Optional, but never half-filled or out of range
+        validateCoordinates(request.getDestinationLat(), request.getDestinationLng(), "Destination point"); // Same rule for the drop point
         VehicleRequest vehicle = VehicleService.validate(new VehicleRequest( // Clean and check the vehicle details
                 request.getVehicleType(), request.getVehicleModel(), request.getVehicleNumber(), request.getVehicleColor()));
         validateSeatLimit(vehicle.getVehicleType(), request.getTotalSeats()); // Reject too many seats for this vehicle
@@ -48,6 +56,10 @@ public class RideService {
                 .driver(driver)
                 .origin(origin) // Cleaned place names
                 .destination(destination)
+                .originLat(request.getOriginLat()) // Exact map points (null when the driver only typed a name)
+                .originLng(request.getOriginLng())
+                .destinationLat(request.getDestinationLat())
+                .destinationLng(request.getDestinationLng())
                 .departureTime(request.getDepartureTime())
                 .arrivalTime(request.getArrivalTime()) // Store the end time the driver entered
                 .vehicleType(vehicle.getVehicleType()) // Checked vehicle details
@@ -98,6 +110,70 @@ public class RideService {
                                              Long searcherId) { // searcherId = logged-in user, whose own rides are hidden
         return withDriverStats(rideRepository.searchRidesWithFilters(origin, destination,
                 departureTime, endTime, seatsRequired, vehicleType, maxPrice, searcherId)); // endTime = end of the chosen day
+    }
+
+    // ---------- Search by distance ("rides starting near my pickup point") ----------
+
+    private static final double DEFAULT_RADIUS_KM = 5.0; // Used when the screen does not say
+    private static final double MIN_RADIUS_KM = 0.5; // Smaller than this is just GPS noise
+    private static final double MAX_RADIUS_KM = 50.0; // Keeps the database rectangle reasonable
+    private static final double MIN_DROP_RADIUS_KM = 10.0; // Drop points are matched more loosely than pickups
+    private static final int MAX_NEARBY_RESULTS = 50; // A passenger never scrolls past this many
+
+    // Steps: 1) database returns rides inside a rectangle  2) Haversine trims the corners to a true circle
+    //        3) a heap keeps the nearest 50  4) nearest pickup comes first
+    public List<Ride> searchNearby(NearbyRideQuery q) {
+        if (!GeoUtils.isValidCoordinate(q.originLat(), q.originLng())) { // Missing or impossible pickup point
+            throw new RuntimeException("Pickup location is invalid"); // Becomes HTTP 400
+        }
+        boolean dropGiven = q.destinationLat() != null || q.destinationLng() != null; // Did the passenger pin a drop point?
+        if (dropGiven && !GeoUtils.isValidCoordinate(q.destinationLat(), q.destinationLng())) { // Half-filled or impossible
+            throw new RuntimeException("Drop location is invalid"); // Becomes HTTP 400
+        }
+        double radius = q.radiusKm() == null ? DEFAULT_RADIUS_KM
+                : Math.min(Math.max(q.radiusKm(), MIN_RADIUS_KM), MAX_RADIUS_KM); // Clamp to a sensible range
+
+        BoundingBox box = GeoUtils.boundingBox(q.originLat(), q.originLng(), radius); // Rectangle around the pickup point
+        List<Ride> inBox = rideRepository.findOpenRidesInOriginBox( // Step 1: cheap range query in the database
+                box.minLat(), box.maxLat(), box.minLng(), box.maxLng(),
+                q.from(), q.to(), q.seatsRequired(), q.searcherId());
+
+        List<Ride> candidates = new ArrayList<>(); // Rides that really are within the radius
+        for (Ride ride : inBox) {
+            double km = GeoUtils.haversineKm(q.originLat(), q.originLng(), ride.getOriginLat(), ride.getOriginLng()); // Step 2: exact distance
+            if (km > radius) { // In a corner of the rectangle but outside the circle
+                continue;
+            }
+            if (!matchesOtherFilters(ride, q, radius)) { // Vehicle, price and destination checks
+                continue;
+            }
+            ride.setPickupDistanceKm(km); // Remember it; also used for sorting below
+            candidates.add(ride);
+        }
+
+        List<Ride> nearest = NearestSelector.kNearest(candidates, Ride::getPickupDistanceKm, MAX_NEARBY_RESULTS); // Steps 3 and 4
+        for (Ride ride : nearest) {
+            ride.setPickupDistanceKm(Math.round(ride.getPickupDistanceKm() * 10) / 10.0); // Show one decimal, e.g. 1.2 km
+        }
+        return withDriverStats(nearest); // Same driver details as every other search
+    }
+
+    // Vehicle, price and destination rules for a nearby search
+    private boolean matchesOtherFilters(Ride ride, NearbyRideQuery q, double pickupRadiusKm) {
+        if (q.vehicleType() != null && ride.getVehicleType() != q.vehicleType()) { // Passenger wants a specific vehicle
+            return false;
+        }
+        if (q.maxPrice() != null && ride.getPricePerSeat() > q.maxPrice()) { // Too expensive
+            return false;
+        }
+        boolean bothPinned = q.destinationLat() != null && ride.getDestinationLat() != null && ride.getDestinationLng() != null;
+        if (bothPinned) { // Both sides have a map point: compare distance
+            double dropRadius = Math.max(pickupRadiusKm, MIN_DROP_RADIUS_KM); // Looser than the pickup radius
+            return GeoUtils.haversineKm(q.destinationLat(), q.destinationLng(),
+                    ride.getDestinationLat(), ride.getDestinationLng()) <= dropRadius;
+        }
+        String wanted = q.destinationText() == null ? "" : q.destinationText().trim().toLowerCase(Locale.ROOT); // Fall back to the typed name
+        return wanted.isEmpty() || ride.getDestination().toLowerCase(Locale.ROOT).contains(wanted); // Same idea as the older text search
     }
 
     // Driver cancels a ride: closes the ride, cancels open bookings, notifies passengers,
@@ -196,6 +272,16 @@ public class RideService {
         }
         if (departureTime == null || !arrivalTime.isAfter(departureTime)) { // End must be strictly after start
             throw new RuntimeException("Arrival time must be after departure time"); // Becomes HTTP 400
+        }
+    }
+
+    // Coordinates are optional, but if one is sent the pair must be complete and on the map
+    private void validateCoordinates(Double lat, Double lng, String label) {
+        if (lat == null && lng == null) { // Driver only typed a name: allowed
+            return;
+        }
+        if (!GeoUtils.isValidCoordinate(lat, lng)) { // One missing, or outside -90..90 / -180..180
+            throw new RuntimeException(label + " location is invalid"); // Becomes HTTP 400
         }
     }
 

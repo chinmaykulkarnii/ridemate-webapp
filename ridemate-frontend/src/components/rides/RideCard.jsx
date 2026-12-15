@@ -48,6 +48,7 @@ const RideCard = ({ ride, seats }) => { // seats = how many seats the passenger 
         <Rating average={ride.driver.averageRating} count={ride.driver.totalRatings} emptyLabel={driverEmptyLabel(ride.driver)} />
         <Badge variant="secondary">{vehicle}</Badge>
         <span className="text-sm text-slate-600">{seatsLabel(seatsLeft)} left</span>
+        {ride.pickupDistanceKm != null && <span className="text-sm text-slate-600">{ride.pickupDistanceKm} km from your pickup</span>} {/* Only present for distance searches */}
         {seatsLeft === 1 && <Badge variant="warning">Last seat</Badge>}
         {ride.womenOnly && <Badge>Women only</Badge>}
         {ride.noSmoking && <Badge>No smoking</Badge>} {/* Driver does not allow smoking */}
