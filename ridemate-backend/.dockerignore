@@ -1,0 +1,16 @@
+# Files Docker should NOT send to the build (keeps the build fast and the image clean)
+
+# Already-built output; Docker builds its own fresh jar inside the container
+target/
+
+# IDE settings that are useless inside a container
+.idea/
+
+# Claude Code local settings
+.claude/
+
+# Git history is not needed to build the app
+.git/
+
+# Local secrets must never be baked into an image
+.env

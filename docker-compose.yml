@@ -1,0 +1,72 @@
+# Runs the whole RideMate stack with one command: docker compose up --build
+services:
+
+  # ---- MySQL database (stores users, rides, bookings) ----
+  mysql:
+    # Official MySQL 8 image
+    image: mysql:8
+    # Root password and the database name to create on first start (values come from the .env file)
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the .env file}
+      MYSQL_DATABASE: ridemate_db
+    # Keep data in a named volume so it survives container restarts
+    volumes:
+      - mysql_data:/var/lib/mysql
+    # Lets Docker know when MySQL is truly ready to accept connections
+    healthcheck:
+      # Ask MySQL itself if it is alive
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD}"]
+      # Check every 5 seconds
+      interval: 5s
+      # Give each check 5 seconds to answer
+      timeout: 5s
+      # Declare it unhealthy after 20 failed checks
+      retries: 20
+
+  # ---- MongoDB database (stores chat messages and notifications) ----
+  mongo:
+    # Official MongoDB 7 image
+    image: mongo:7
+    # Keep data in a named volume so it survives container restarts
+    volumes:
+      - mongo_data:/data/db
+
+  # ---- Spring Boot backend ----
+  backend:
+    # Build the image from the Dockerfile inside ridemate-backend/
+    build: ./ridemate-backend
+    # Start only after MySQL reports healthy and MongoDB has started
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+    # These override application.properties; "mysql" and "mongo" are the service names above (Docker DNS)
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ridemate_db
+      SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/ridemate_mongo
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      # Secrets come from the .env file, never from git
+      OLA_MAPS_API_KEY: ${OLA_MAPS_API_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-your-google-client-id}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-your-google-client-secret}
+    # Map port 8080 on your Mac to port 8080 in the container
+    ports:
+      - "8080:8080"
+
+  # ---- React frontend served by nginx ----
+  frontend:
+    # Build the image from the Dockerfile inside ridemate-frontend/
+    build: ./ridemate-frontend
+    # Start after the backend container has started
+    depends_on:
+      - backend
+    # Your Mac's port 3000 -> nginx port 80, so the URL (and the backend's CORS setting) stays http://localhost:3000
+    ports:
+      - "3000:80"
+
+# Named volumes where Docker stores database files
+volumes:
+  mysql_data:
+  mongo_data:

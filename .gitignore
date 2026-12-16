@@ -33,3 +33,6 @@ ridemate-frontend/yarn-error.log*
 Thumbs.db
 # Local secrets — do not commit
 ridemate-backend/src/main/resources/application-local.properties
+
+# Docker Compose secrets (copy .env.example to .env); never commit
+/.env

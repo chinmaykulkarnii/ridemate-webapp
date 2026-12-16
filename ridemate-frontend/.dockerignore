@@ -1,0 +1,12 @@
+# Files Docker should NOT send to the build (keeps it fast and the image clean)
+
+# Dependencies get installed fresh inside the container by npm ci
+node_modules/
+# Old local build output; Docker makes its own fresh build
+build/
+# Local env file; URLs come from build args instead, so nothing local gets baked in
+.env
+# Git history is not needed to build
+.git/
+# macOS junk file
+.DS_Store
